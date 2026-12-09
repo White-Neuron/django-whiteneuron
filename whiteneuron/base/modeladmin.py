@@ -13,9 +13,8 @@ from django.template.response import TemplateResponse
 from collections import OrderedDict
 from typing import Any, Sequence
 
-import ast
 import contextvars
-import json
+import logging
 from django.urls import reverse
 
 from unfold.contrib.forms.widgets import WysiwygWidget as UnfoldWysiwygWidget
@@ -31,6 +30,7 @@ from django.templatetags.static import static
 from whiteneuron.notification.models import Notification
 from .filters import FieldSelectionFilter
 
+logger = logging.getLogger(__name__)
 _current_request = contextvars.ContextVar('wn_admin_request', default=None)
 _changelist_classes = {}
 
@@ -86,7 +86,7 @@ def get_verbose_name_field(model, field):
 
 class ModelAdmin(UnfoldAdmin):
 
-    show_history = True  # Show history panel in change form, data from Notification model
+    show_history = True  # Show history panel in change form, data from AuditEvent (#35)
     change_form_template = 'admin/wn_change_form.html'
 
     # MAX OBJECTS PER PAGE
@@ -215,19 +215,12 @@ class ModelAdmin(UnfoldAdmin):
 
     @staticmethod
     def _soft_delete_obj(request, obj, deleted):
-        """Soft-delete / restore one object and record it in that object's history."""
+        """Soft-delete / restore one object: BaseModel.save records it in the object's history
+        (action delete / restore) and sends the notification."""
         if isinstance(obj, BaseModel) and type(obj).delete is BaseModel.delete:
             obj.is_deleted = deleted
             obj.deleted_at = timezone.now() if deleted else None
-            obj.save(notification=False)  # replaced by the specific notification below
-            verb = _('has been soft-deleted by user') if deleted else _('has been restored by user')
-            title = f'{obj._meta.verbose_name} "{obj}" ({obj.pk}) {verb} "{request.user}"'
-            Notification.notify_superusers(
-                title=title, content=format_html('<p>{}</p>', title),
-                action='delete' if deleted else 'restore', flag='danger' if deleted else 'info',
-                obj_link=obj.path() or None, action_by=request.user, model=obj,
-                changed_data=[{'field_name': 'is_deleted', 'old_value': not deleted, 'new_value': deleted}],
-            )
+            obj.save()
             return True
         if deleted:
             obj.delete()
@@ -651,6 +644,35 @@ class ModelAdmin(UnfoldAdmin):
         self._add_action_url_params(request, obj, context.get("actions_detail"))
         return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
 
+    HISTORY_LIMIT = 50
+
+    def _history_events(self, object_id):
+        """The last events of this record (AuditEvent, #35), newest first, each change with the
+        field's label. One row per event: the same whoever receives the notifications."""
+        from django.contrib.admin.utils import unquote
+        from django.contrib.contenttypes.models import ContentType
+
+        from .models import AuditEvent
+
+        opts = self.model._meta
+        events = list(
+            AuditEvent.objects.filter(content_type=ContentType.objects.get_for_model(self.model),
+                                      object_id=str(unquote(object_id)))
+            .select_related('actor').order_by('-timestamp', '-pk')[:self.HISTORY_LIMIT]
+        )
+        for event in events:
+            changes = []
+            for change in event.changed_data if isinstance(event.changed_data, list) else []:
+                if not isinstance(change, dict):
+                    continue
+                try:
+                    label = opts.get_field(change.get('field_name')).verbose_name
+                except Exception:
+                    label = change.get('field_name')
+                changes.append({**change, 'label': str(label)})
+            event.changes = changes
+        return events
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         extra_context = extra_context or {}
         extra_context["sidebar_default"] = self.default_toggle_sidebar
@@ -665,47 +687,10 @@ class ModelAdmin(UnfoldAdmin):
         extra_context['show_history'] = can_view_history
         if can_view_history and object_id:
             try:
-                obj_link = reverse(
-                    'admin:%s_%s_change' % (self.model._meta.app_label, self.model._meta.model_name),
-                    args=[object_id],
-                )
-                # Each event is stored once per recipient, and since "Notifications config"
-                # (#36) the recipients need not include any superuser: read every copy of this
-                # object's notifications and keep one per event.
-                # Each event is stored once per recipient, and since "Notifications config"
-                # (#36) the recipients need not include any superuser. Group the copies in the
-                # database and read the first row of each event, so the 50 are 50 events
-                # whatever the number of recipients.
-                from django.db.models import Min
-                from django.db.models.functions import TruncSecond
-
-                firsts = (
-                    Notification.objects.filter(obj_link=obj_link)
-                    .values('title', 'action', 'action_by', 'changed_data', at=TruncSecond('created_at'))
-                    .annotate(first=Min('pk'))
-                    .order_by('-at', '-first')
-                    .values_list('first', flat=True)[:50]
-                )
-                notifications = []
-                qs = (
-                    Notification.objects.filter(pk__in=list(firsts))
-                    .select_related('action_by')
-                    .order_by('-created_at', '-pk')
-                )
-                for notif in qs:
-                    try:
-                        notif.parsed_changed_data = json.loads(notif.changed_data) if notif.changed_data else []
-                    except ValueError:
-                        try:  # rows saved before changed_data was JSON
-                            notif.parsed_changed_data = ast.literal_eval(notif.changed_data)
-                        except Exception:
-                            notif.parsed_changed_data = []
-                    except Exception:
-                        notif.parsed_changed_data = []
-                    notifications.append(notif)
-                extra_context['history_notifications'] = notifications
+                extra_context['history_events'] = self._history_events(object_id)
             except Exception:
-                extra_context['history_notifications'] = []
+                logger.warning("History panel failed for %s %s", self.model._meta.label, object_id, exc_info=True)
+                extra_context['history_events'] = []
 
         return super().changeform_view(request, object_id, form_url, extra_context)
     

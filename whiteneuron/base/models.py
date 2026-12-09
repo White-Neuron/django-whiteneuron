@@ -453,17 +453,65 @@ class UABlacklist(models.Model):
 ############################################
 # Base Model
 ############################################
-from .thread_local import thread_local
 from whiteneuron.notification.models import Notification
+from . import audit
 
 
 def _current_user():
-    """User of the current request; falls back to the first superuser (commands, celery)."""
-    request = getattr(thread_local, 'request', None)
-    user = getattr(request, 'user', None)
-    if user is not None and user.is_authenticated:
-        return user
-    return User.objects.filter(is_superuser=True).order_by('pk').first()
+    """User who acts now: ``acting_as(user)``, else the request's logged-in user, else ``None``
+    (management commands, celery, shell: the system - not the first superuser any more)."""
+    return audit.current_user()
+
+
+############################################
+# Audit trail (#35)
+############################################
+class AuditEvent(models.Model):
+    """One change of one record, written once (append-only): the record's history.
+
+    ``actor`` is who acted (``None``: the system); ``actor_label`` keeps their username, or what
+    acted (``"system"``, ``"system:celery:<task>"``, ``"anonymous"``), also after the user is gone.
+    Rows are only added; the retention command ``cleanup_audit_events`` removes old ones.
+    """
+    ACTIONS = [("create", _("create")), ("update", _("update")),
+               ("delete", _("delete")), ("restore", _("restore"))]
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.SET_NULL, null=True, related_name="+")
+    object_id = models.CharField(max_length=255)
+    object_repr = models.CharField(max_length=200, blank=True)
+    action = models.CharField(max_length=25, choices=ACTIONS)
+    actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="audit_events")
+    actor_label = models.CharField(max_length=100, blank=True)
+    changed_data = models.JSONField(default=list, blank=True)
+    timestamp = models.DateTimeField(default=timezone.now, db_index=True)
+    request_id = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        db_table = "audit_events"
+        indexes = [models.Index(fields=["content_type", "object_id", "timestamp"], name="audit_object_time_idx")]
+        verbose_name = _("Change history")   # already in the catalogs ("Lịch sử thay đổi")
+        verbose_name_plural = _("Change history")
+
+    def __str__(self):
+        return f"{self.action} {self.content_type_id}:{self.object_id} {self.timestamp:%Y-%m-%d %H:%M:%S}"
+
+    @property
+    def is_system(self):
+        return self.actor_id is None and (not self.actor_label or self.actor_label.startswith(audit.SYSTEM))
+
+    @property
+    def actor_display(self):
+        if self.actor is not None:
+            return self.actor
+        return _("System") if self.is_system else self.actor_label
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValueError("An AuditEvent is never changed once written.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("An AuditEvent is never deleted one by one (see cleanup_audit_events).")
 
 class SoftDeleteModel(models.Model):
     is_deleted = models.BooleanField(default=False, verbose_name= _('Deleted'))
@@ -489,6 +537,7 @@ class BaseManager(models.Manager):
     def get_queryset(self):
         return super(BaseManager, self).get_queryset().filter(is_hidden=False, is_deleted=False)
 
+from django.db.models.fields.files import FieldFile
 from django.urls import reverse
 class BaseModel(SoftDeleteModel):
     id= models.AutoField(primary_key=True)
@@ -518,12 +567,73 @@ class BaseModel(SoftDeleteModel):
     def delete(self, request=None, *args, **kwargs):
         super(BaseModel, self).delete(*args, **kwargs)
 
+    # Fields whose changes are bookkeeping, not news: never diffed
+    _AUDIT_SKIP = frozenset(('id', 'created_at', 'created_by', 'updated_at', 'updated_by'))
+
+    @classmethod
+    def from_db(cls, db, field_names, values):
+        instance = super().from_db(db, field_names, values)
+        # what the database holds, to diff against on save (no second SELECT)
+        instance._wn_loaded = dict(zip(field_names, values))
+        return instance
+
+    def refresh_from_db(self, using=None, fields=None, from_queryset=None):
+        super().refresh_from_db(using=using, fields=fields, from_queryset=from_queryset)
+        self._wn_remember(fields)
+
+    @staticmethod
+    def _wn_raw(value):
+        return value.name if isinstance(value, FieldFile) else value
+
+    def _wn_remember(self, fields=None):
+        """Note the current values of ``fields`` (all loaded ones when None) as the stored ones."""
+        names = set(fields) if fields is not None else None
+        loaded = dict(self.__dict__.get('_wn_loaded') or {})  # new dict: copies of an instance share the old
+        for f in self._meta.concrete_fields:
+            if f.attname in self.__dict__ and (names is None or f.name in names or f.attname in names):
+                loaded[f.attname] = self._wn_raw(self.__dict__[f.attname])
+        self._wn_loaded = loaded
+
+    @staticmethod
+    def _wn_same(field, old, new):
+        if isinstance(field, models.FileField):
+            return (old or '') == (new or '')
+        if old == new:
+            return True
+        try:
+            return field.to_python(old) == field.to_python(new)
+        except Exception:
+            return False
+
+    def _wn_changes(self, update_fields=None):
+        """``[(field, old, new)]`` against the stored values, or None when the row is gone.
+
+        The stored values come from ``from_db()`` / the last save; only fields never read (an
+        instance built by hand, a deferred field assigned without reading it) cost a query.
+        """
+        names = set(update_fields) if update_fields is not None else None
+        fields = [f for f in self._meta.concrete_fields
+                  if f.name not in self._AUDIT_SKIP and not f.primary_key and f.attname in self.__dict__
+                  and (names is None or f.name in names or f.attname in names)]
+        loaded = self.__dict__.get('_wn_loaded')
+        missing = [f.attname for f in fields if loaded is None or f.attname not in loaded]
+        if loaded is None or missing:
+            row = type(self).objects_all.filter(pk=self.pk).values('pk', *missing).first()
+            if row is None:
+                return None
+            loaded = {**(loaded or {}), **row}
+        changes = []
+        for f in fields:
+            old, new = loaded[f.attname], self._wn_raw(self.__dict__[f.attname])
+            if not self._wn_same(f, old, new):
+                changes.append((f, old, new))
+        return changes
+
     def save(self, *args, **kwargs):
-        # Trong các trường hợp không muốn gửi thông báo, gọi save(notification=False)
+        # save(notification=False): no notification; the change is still in the history
         notification = kwargs.pop('notification', True)
         user = _current_user()
-        action = ''
-        fields_changed = []
+        changes = []
         if not self.pk:  # Nếu là tạo mới
             now = timezone.now()
             self.created_by = user
@@ -532,59 +642,66 @@ class BaseModel(SoftDeleteModel):
             self.updated_at = now
             action = 'create'
         else:  # Nếu là cập nhật
-            manager = self.__class__.objects_all if hasattr(self.__class__, 'objects_all') else self.__class__.objects
-            old = manager.filter(pk=self.pk).first()
-            if old is None:
-                action = 'create'
+            update_fields = kwargs.get('update_fields')
+            changes = self._wn_changes(update_fields)
+            if changes is None:  # pk set by hand, no such row yet
+                action, changes = 'create', []
+            elif changes:
+                self.updated_at = timezone.now()
+                self.updated_by = user
+                if update_fields is not None:
+                    kwargs['update_fields'] = {*update_fields, 'updated_at', 'updated_by'}
+                names = {f.name for f, _old, _new in changes}
+                action = ('delete' if self.is_deleted else 'restore') if 'is_deleted' in names else 'update'
             else:
-                for attr in self.__dict__:
-                    if attr in ('_state', 'created_at', 'created_by', 'updated_at', 'updated_by'):
-                        continue
-                    # chỉ so sánh các field của model
-                    if not hasattr(self.__class__, attr):
-                        continue
-                    try:
-                        if getattr(self, attr) != getattr(old, attr):
-                            fields_changed.append((attr, getattr(old, attr), getattr(self, attr)))
-                    except Exception:
-                        pass
-                if fields_changed:
-                    self.updated_at = timezone.now()
-                    self.updated_by = user
-                    action = 'update'
+                action = ''
 
         super(BaseModel, self).save(*args, **kwargs)  # Lưu đối tượng trước khi gửi thông báo
+        self._wn_remember(kwargs.get('update_fields'))
 
-        if not notification or not action:
+        if not action:
             return
+        model = type(self)
+        excluded = audit.excluded_fields(model)
+        changed_data = [audit.change(model, f.name, old, new) for f, old, new in changes if f.name not in excluded]
+        if action == 'update' and not changed_data:
+            return  # only excluded fields changed
+        audit.record_event(self, action, changed_data, actor=user)
+        if notification and audit.should_notify(model, action):
+            self._wn_notify(action, user, changed_data)
+
+    def _wn_notify(self, action, user, changed_data):
+        by = user if user is not None else _("System")
         verbose_name = self._meta.verbose_name
         obj_link = self.path()
+        flag = 'info'
         if action == 'create':
             new_label, created_by_label = _("New"), _("has been created by user")
-            title = f'{new_label} {verbose_name} "{self}" {created_by_label} "{self.created_by}"'
+            title = f'{new_label} {verbose_name} "{self}" {created_by_label} "{by}"'
             content_html = format_html(
                 '<p>{} {} <strong>{} ({})</strong> {} <strong>{}</strong></p>',
-                _('New'), verbose_name, self, self.pk, _('has been created by user'), self.created_by,
+                _('New'), verbose_name, self, self.pk, _('has been created by user'), by,
             )
             if obj_link:
                 content_html += format_html('<p>{} <a href="{}">{}</a>.</p>', _('You can view it at'), obj_link, _('this link'))
             changed_data = []
+        elif action in ('delete', 'restore'):
+            verb = _('has been soft-deleted by user') if action == 'delete' else _('has been restored by user')
+            title = f'{verbose_name} "{self}" ({self.pk}) {verb} "{by}"'
+            content_html = format_html('<p>{}</p>', title)
+            flag = 'danger' if action == 'delete' else 'info'
         else:
             update_label, updated_by_label = _("Update"), _("has been updated by user")
-            title = f'{update_label} {verbose_name} "{self}" ({self.pk}) {updated_by_label} "{self.updated_by}"'
-            changed_data = [
-                {'field_name': name, 'old_value': old_value, 'new_value': new_value}
-                for name, old_value, new_value in fields_changed
-            ]
+            title = f'{update_label} {verbose_name} "{self}" ({self.pk}) {updated_by_label} "{by}"'
             content_html = format_html(
                 '{} <strong>{}</strong> ({}) {} "{}" {}: <ul>{}</ul>',
-                verbose_name, self, self.pk, updated_by_label, self.updated_by, _('with the following changes'),
-                format_html_join('', '<li>{}: {} -> {}</li>', fields_changed),
+                verbose_name, self, self.pk, updated_by_label, by, _('with the following changes'),
+                format_html_join('', '<li>{}: {} -> {}</li>',
+                                 ((c['field_name'], c['old_value'], c['new_value']) for c in changed_data)),
             )
         Notification.notify_superusers(
-            title=title, content=content_html, action=action, flag='info',
-            obj_link=obj_link or None, changed_data=changed_data,
-            action_by=self.updated_by if action == 'update' else self.created_by, model=self,
+            title=title, content=content_html, action=action, flag=flag,
+            obj_link=obj_link or None, changed_data=changed_data, action_by=user, model=self,
         )
 
 # ── M2M tracking ────────────────────────────────────────────────────────────
@@ -592,7 +709,7 @@ class BaseModel(SoftDeleteModel):
 # save(), so updated_at / updated_by would silently stay stale.
 # We fix this by connecting to m2m_changed for every concrete BaseModel
 # subclass.  A direct queryset update is used to avoid re-triggering save(),
-# then a notification is sent to all superusers (same behaviour as save()).
+# then the change is recorded and notified (same behaviour as save()).
 from django.db.models.signals import class_prepared, m2m_changed as _m2m_changed, post_save
 
 
@@ -602,14 +719,9 @@ def _base_model_m2m_changed(sender, instance, action, pk_set, model, **kwargs):
     if not isinstance(instance, BaseModel) or instance.pk is None:
         return
 
-    user = _current_user()
+    user = _current_user()  # None outside a request: the system
 
     now = timezone.now()
-    # Guard: if no user found, still update timestamps but skip notification
-    if user is None:
-        instance.__class__.objects_all.filter(pk=instance.pk).update(updated_at=now)
-        instance.updated_at = now
-        return
     # Use queryset.update() to avoid re-triggering save() / infinite loop
     instance.__class__.objects_all.filter(pk=instance.pk).update(updated_at=now, updated_by=user)
     instance.updated_at = now
@@ -626,6 +738,8 @@ def _base_model_m2m_changed(sender, instance, action, pk_set, model, **kwargs):
     if field_name is None:
         field_name = sender.__name__
         field_verbose = field_name
+    if field_name in audit.excluded_fields(type(instance)):
+        return
 
     # ── Build change description (same format as save()) ──
     pk_list = list(pk_set or [])
@@ -667,16 +781,22 @@ def _base_model_m2m_changed(sender, instance, action, pk_set, model, **kwargs):
         new_value = []
         desc = str(_('cleared'))
 
-    changed_data = [{'field_name': field_name, 'old_value': old_value, 'new_value': new_value}]
+    changed_data = [audit.change(type(instance), field_name, old_value, new_value)]
+    if audit.is_redacted(type(instance), field_name):
+        desc = audit.REDACTED
+    audit.record_event(instance, 'update', changed_data, actor=user)
+    if not audit.should_notify(type(instance), 'update'):
+        return
 
+    by = user if user is not None else _("System")
     update_label, updated_by_label = _("Update"), _("has been updated by user")
     title = (
         f'{update_label} {instance._meta.verbose_name} "{instance}" ({instance.pk}) '
-        f'{updated_by_label} "{user}"'
+        f'{updated_by_label} "{by}"'
     )
     content_html = format_html(
         '{} <strong>{}</strong> ({}) {} "{}" {}: <ul><li>{}: {}</li></ul>',
-        instance._meta.verbose_name, instance, instance.pk, updated_by_label, user,
+        instance._meta.verbose_name, instance, instance.pk, updated_by_label, by,
         _('with the following changes'), field_verbose, desc,
     )
     try:

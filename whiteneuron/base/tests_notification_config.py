@@ -7,6 +7,7 @@ from django.core.cache import caches
 from django.test import TestCase
 from django.urls import reverse
 
+from whiteneuron.base.models import Mail
 from whiteneuron.feedbacks.models import FeedbackData
 from whiteneuron.notification.models import Notification, NotificationConfig, recipients_for
 
@@ -97,22 +98,25 @@ class RecipientsTests(TestCase):
 
 @package_test_settings()
 class HistoryWithoutSuperuserCopiesTests(TestCase):
-    def test_history_panel_reads_any_recipient_and_shows_each_event_once(self):
+    def test_history_panel_does_not_depend_on_who_is_notified(self):
+        # #35: the panel reads AuditEvent, written once per event whoever is notified
         root = User.objects.create_superuser("root", "r@example.com", "pw")
         group = Group.objects.create(name="Kế toán")
         for name in ("kt1", "kt2"):
             User.objects.create_user(name, f"{name}@example.com", "pw").groups.add(group)
-        config = NotificationConfig.objects.create(model=ContentType.objects.get_for_model(User),
-                                                   event_type="update", send_to_admin=False, send_to_group_user=True)
+        config = NotificationConfig.objects.create(model=ContentType.objects.get_for_model(Mail),
+                                                   event_type="all", send_to_admin=False, send_to_group_user=True)
         config.group_users.set([group])
         caches["default"].clear()
-        url = reverse("admin:base_user_change", args=[root.pk])
         with self.captureOnCommitCallbacks(execute=False):
-            Notification.notify_superusers(title="changed once", action="update", obj_link=url, model=User)
+            mail = Mail.objects.create(subject="s", content="c", receiver="a@example.com")
+            mail.note = "changed once"
+            mail.save()
         self.assertFalse(Notification.objects.filter(user=root).exists())
+        self.assertEqual(Notification.objects.count(), 4)
         self.client.force_login(root)
-        response = self.client.get(url)
-        self.assertEqual(len(response.context["history_notifications"]), 1)
+        response = self.client.get(reverse("admin:base_mail_change", args=[mail.pk]))
+        self.assertEqual([e.action for e in response.context["history_events"]], ["update", "create"])
 
 
 @package_test_settings()
@@ -122,18 +126,20 @@ class HistoryWithManyRecipientsTests(TestCase):
         group = Group.objects.create(name="Everyone")
         users = User.objects.bulk_create([User(username=f"u{i}", email=f"u{i}@example.com") for i in range(120)])
         group.user_set.add(*users)
-        config = NotificationConfig.objects.create(model=ContentType.objects.get_for_model(User),
+        config = NotificationConfig.objects.create(model=ContentType.objects.get_for_model(Mail),
                                                    event_type="update", send_to_admin=True, send_to_group_user=True)
         config.group_users.set([group])
         caches["default"].clear()
-        url = reverse("admin:base_user_change", args=[root.pk])
+        mail = Mail.objects.create(subject="s", content="c", receiver="a@example.com")
         with self.captureOnCommitCallbacks(execute=False):
-            for i in range(10):
-                Notification.notify_superusers(title=f"change {i}", action="update", obj_link=url, model=User)
-        self.assertEqual(Notification.objects.filter(obj_link=url).count(), 10 * 121)
+            for i in range(60):
+                mail.note = f"change {i}"
+                mail.save()
+        self.assertEqual(Notification.objects.filter(action="update").count(), 60 * 121)
         self.client.force_login(root)
-        titles = [n.title for n in self.client.get(url).context["history_notifications"]]
-        self.assertEqual(sorted(titles), sorted(f"change {i}" for i in range(10)))
+        notes = [e.changed_data[0]["new_value"] for e in self.client.get(
+            reverse("admin:base_mail_change", args=[mail.pk])).context["history_events"]]
+        self.assertEqual(notes, [f"change {i}" for i in range(59, 9, -1)])   # the last 50 events
 
 
 class OneEventOneTimestampTests(TestCase):
