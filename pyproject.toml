@@ -24,7 +24,7 @@ dependencies = [
     "openai>=1.58.1",
     "openpyxl>=3.1.5",
     "pandas>=2.2.3",
-    "pillow>=12.2.0",
+    "pillow>=13.0.0",
     "python-dotenv>=1.0.1",
     "redis>=5.2.1",
     "sentry-sdk==2.28.0",
@@ -36,7 +36,7 @@ dependencies = [
     "channels-redis>=4.2.1",
     "uvicorn>=0.34.3",
     "daphne>=4.2.0",
-    "twisted[tls]>=26.4.0rc2",
+    "twisted[tls]>=26.10.0",
     "django-ckeditor-5>=0.2.18",
     'django-cors-headers>=4.3.0',
     # template overrides are checked per Unfold release: raise the cap after re-testing

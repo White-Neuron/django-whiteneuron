@@ -843,7 +843,7 @@ requires-dist = [
     { name = "openai", specifier = ">=1.58.1" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=2.2.3" },
-    { name = "pillow", specifier = ">=12.2.0" },
+    { name = "pillow", specifier = ">=13.0.0" },
     { name = "pre-commit", marker = "extra == 'dev'" },
     { name = "psutil", specifier = ">=7.0.0" },
     { name = "pyopenssl", specifier = ">=26.4.0" },
@@ -851,7 +851,7 @@ requires-dist = [
     { name = "python-dotenv", specifier = ">=1.0.1" },
     { name = "redis", specifier = ">=5.2.1" },
     { name = "sentry-sdk", specifier = "==2.28.0" },
-    { name = "twisted", extras = ["tls"], specifier = ">=26.4.0rc2" },
+    { name = "twisted", extras = ["tls"], specifier = ">=26.10.0" },
     { name = "uvicorn", specifier = ">=0.34.3" },
     { name = "whitenoise", specifier = ">=6.9.0" },
 ]
