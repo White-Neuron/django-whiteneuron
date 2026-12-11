@@ -445,9 +445,20 @@ class DefaultRedactionTests(TestCase):
     def test_names_containing_a_secret_word_are_redacted_in_any_case(self):
         from .audit import is_redacted
 
-        for name in ("password", "password_hash", "access_token", "ClientSecret", "API_KEY", "stripe_api_key"):
+        for name in ("password", "password_hash", "access_token", "refresh_token", "token", "api_token",
+                     "ClientSecret", "client_secret", "API_KEY", "stripe_api_key", "apiKey", "secret_key",
+                     "private_key"):
             self.assertTrue(is_redacted(App, name), name)
-        for name in ("name", "permission", "url", "category"):
+        for name in ("name", "permission", "url", "category", "sort_key", "token_count"):
+            self.assertFalse(is_redacted(App, name), name)
+
+    def test_quota_fields_with_token_in_their_name_keep_their_values(self):
+        # WN-Sense quota fields (BaseModel): who granted how many tokens is what the history is for
+        from .audit import is_redacted
+
+        for name in ("monthly_token_limit", "quota_tokens_used", "project_tokens_used", "extra_tokens",
+                     "promo_tokens", "promo_base_tokens", "exempt_monthly_tokens", "order_token_pct",
+                     "gift_token_pct"):
             self.assertFalse(is_redacted(App, name), name)
 
 

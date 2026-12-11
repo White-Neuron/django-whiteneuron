@@ -156,7 +156,7 @@ class Article(BaseModel):
         notify = "create"                # False: never notify; "create": only creations; "all" (default)
 ```
 
-Changes of fields whose name contains `password`, `token`, `secret` or `api_key` (any case: `access_token`, `ClientSecret`) are recorded with `***` instead of the values, in the history and in notifications. `WN_AUDIT_REDACT_FIELDS = ["iban", "billing.invoice.note"]` (setting) adds fields (any model, or `app_label.model_name.field`). `save(notification=False)` still skips the notification only; the change stays in the history.
+Changes of fields whose name contains `password`, or ends in `token`, `secret`, `api_key`, `secret_key` or `private_key` (by the words of the name, split on `_` and camelCase, any case: `access_token`, `ClientSecret`, `stripe_api_key`; not `extra_tokens`, `monthly_token_limit` or `order_token_pct`) are recorded with `***` instead of the values, in the history and in notifications. `WN_AUDIT_REDACT_FIELDS = ["iban", "billing.invoice.note"]` (setting) adds fields (any model, or `app_label.model_name.field`). `save(notification=False)` still skips the notification only; the change stays in the history.
 
 **Retention.** `cleanup_old_activities` deletes old notifications but never the history. The history is kept until `python manage.py cleanup_audit_events --days N` (no default): schedule it (cron, celery beat), or the table grows without limit (a large text field is stored twice per edit).
 

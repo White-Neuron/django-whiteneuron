@@ -16,13 +16,16 @@ Per model, in the model class::
         notify = "all"                  # False: no notification, "create": only for creations
 
 Fields whose changes are recorded with ``***`` instead of the values:
-- by default, every field whose name contains ``password``, ``token``, ``secret`` or ``api_key``
-  (any case, e.g. ``access_token``, ``ClientSecret``);
+- by default, by the words of the name (split on ``_`` and camelCase, any case): every field whose
+  name contains ``password``, or ends in ``token``, ``secret``, ``api_key``, ``secret_key`` or
+  ``private_key`` (``access_token``, ``ClientSecret``, ``stripe_api_key``); not ``extra_tokens``,
+  ``monthly_token_limit`` or ``order_token_pct``;
 - plus those of the ``WN_AUDIT_REDACT_FIELDS`` setting: field names (``"iban"``) or
   ``"app_label.model_name.field"``.
 """
 import contextvars
 import json
+import re
 from contextlib import contextmanager
 
 from django.conf import settings
@@ -99,13 +102,28 @@ def should_notify(model, action):
     return True
 
 
-# Always redacted: a field whose name contains one of these (case-insensitive)
-DEFAULT_REDACT_PARTS = ("password", "token", "secret", "api_key")
+# Always redacted, by the words of the field name (split on "_" and camelCase, any case): a name containing
+# "password", or ending in "token" / "secret" / "api_key" / "secret_key" / "private_key". Words, not substrings:
+# quota fields such as extra_tokens, monthly_token_limit or order_token_pct are what an audit must show.
+_REDACT_LAST_WORDS = {"token", "secret", "apikey"}
+_REDACT_LAST_PAIRS = {("api", "key"), ("secret", "key"), ("private", "key")}
+
+
+def _name_words(field_name):
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", field_name)
+    return [w for w in spaced.lower().split("_") if w]
+
+
+def is_default_redacted(field_name):
+    words = _name_words(field_name)
+    if not words:
+        return False
+    return ("password" in field_name.lower() or words[-1] in _REDACT_LAST_WORDS
+            or tuple(words[-2:]) in _REDACT_LAST_PAIRS)
 
 
 def is_redacted(model, field_name):
-    lowered = field_name.lower()
-    if any(part in lowered for part in DEFAULT_REDACT_PARTS):
+    if is_default_redacted(field_name):
         return True
     names = getattr(settings, "WN_AUDIT_REDACT_FIELDS", None) or ()
     meta = model._meta
