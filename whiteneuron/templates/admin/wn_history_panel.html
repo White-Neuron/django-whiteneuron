@@ -12,7 +12,7 @@
       <h3 class="flex-1 font-semibold text-sm uppercase tracking-widest text-base-content/50">
         {% trans "Change history" %}
       </h3>
-      <span class="text-xs text-base-content/30 mr-2">{{ history_notifications|length }}&nbsp;{% trans "records" %}</span>
+      <span class="text-xs text-base-content/30 mr-2">{{ history_events|length }}&nbsp;{% trans "records" %}</span>
       <button type="button" onclick="document.getElementById('wn-history-modal').close()" class="ui-btn ui-btn-sm ui-btn-circle ui-btn-ghost text-base-content/40 hover:text-base-content">
         <span class="material-symbols-outlined" style="font-size:1.1rem;line-height:1">close</span>
       </button>
@@ -20,27 +20,27 @@
 
     {# Scrollable list #}
     <div class="flex-1 overflow-y-auto px-5 py-4 space-y-2">
-      {% for notif in history_notifications %}
+      {% for event in history_events %}
       <div class="flex gap-3 p-3 rounded-xl
                   bg-base-100 dark:bg-base-800
                   border border-base-200 dark:border-base-700
-                  {% if notif.action == 'create' %}border-l-4 border-l-success
-                  {% elif notif.action == 'delete' %}border-l-4 border-l-error
-                  {% elif notif.action == 'restore' %}border-l-4 border-l-warning
+                  {% if event.action == 'create' %}border-l-4 border-l-success
+                  {% elif event.action == 'delete' %}border-l-4 border-l-error
+                  {% elif event.action == 'restore' %}border-l-4 border-l-warning
                   {% else %}border-l-4 border-l-primary{% endif %}">
 
         {# Avatar #}
         <div class="shrink-0 mt-0.5">
-          {% if notif.action_by %}
-            {% if notif.action_by.avatar %}
-              <img src="{{ notif.action_by.avatar.url }}" class="w-7 h-7 rounded-full object-cover"/>
+          {% if event.actor %}
+            {% if event.actor.avatar %}
+              <img src="{{ event.actor.avatar.url }}" class="w-7 h-7 rounded-full object-cover"/>
             {% else %}
               <span class="material-symbols-outlined text-base-content/30" style="font-size:1.75rem;line-height:1">
-                {% if notif.action_by.is_bot %}smart_toy{% else %}person{% endif %}
+                {% if event.actor.is_bot %}smart_toy{% else %}person{% endif %}
               </span>
             {% endif %}
           {% else %}
-            <span class="material-symbols-outlined text-base-content/20" style="font-size:1.75rem;line-height:1">person</span>
+            <span class="material-symbols-outlined text-base-content/20" style="font-size:1.75rem;line-height:1">{% if event.is_system %}settings{% else %}person{% endif %}</span>
           {% endif %}
         </div>
 
@@ -49,34 +49,34 @@
           <div class="flex items-center gap-2 flex-wrap mb-1">
             {# Action badge #}
             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold
-              {% if notif.action == 'create' %}bg-success/15 text-success
-              {% elif notif.action == 'delete' %}bg-error/15 text-error
-              {% elif notif.action == 'restore' %}bg-warning/15 text-warning
+              {% if event.action == 'create' %}bg-success/15 text-success
+              {% elif event.action == 'delete' %}bg-error/15 text-error
+              {% elif event.action == 'restore' %}bg-warning/15 text-warning
               {% else %}bg-primary/15 text-primary{% endif %}">
               <span class="material-symbols-outlined" style="font-size:0.85rem;line-height:1">
-                {% if notif.action == 'create' %}add_circle
-                {% elif notif.action == 'delete' %}delete
-                {% elif notif.action == 'restore' %}restore
+                {% if event.action == 'create' %}add_circle
+                {% elif event.action == 'delete' %}delete
+                {% elif event.action == 'restore' %}restore
                 {% else %}edit{% endif %}
               </span>
-              {% if notif.action == 'create' %}{% trans "Create" %}{% elif notif.action == 'delete' %}{% trans "Delete" %}{% elif notif.action == 'restore' %}{% trans "Restore" %}{% else %}{% trans "Update" %}{% endif %}
+              {% if event.action == 'create' %}{% trans "Create" %}{% elif event.action == 'delete' %}{% trans "Delete" %}{% elif event.action == 'restore' %}{% trans "Restore" %}{% else %}{% trans "Update" %}{% endif %}
             </span>
 
-            {# Actor #}
-            {% if notif.action_by %}
-            <span class="text-xs font-medium text-base-content/70">{{ notif.action_by }}</span>
+            {# Actor: the user, or "System" for commands, tasks and the shell #}
+            {% if event.actor_display %}
+            <span class="text-xs font-medium text-base-content/70">{{ event.actor_display }}</span>
             {% endif %}
 
             {# Timestamp #}
-            <span class="text-xs text-base-content/35 ml-auto">{{ notif.created_at|date:"d/m/Y H:i" }}</span>
+            <span class="text-xs text-base-content/35 ml-auto">{{ event.timestamp|date:"d/m/Y H:i" }}</span>
           </div>
 
           {# Changed fields — old → new diff #}
-          {% if notif.parsed_changed_data %}
+          {% if event.changes %}
           <div class="mt-1.5 space-y-1.5">
-            {% for change in notif.parsed_changed_data %}
+            {% for change in event.changes %}
             <div class="text-xs">
-              <span class="font-medium text-base-content/60">{{ change.field_name }}</span>
+              <span class="font-medium text-base-content/60">{{ change.label }}</span>
               <div class="flex items-start gap-1.5 mt-0.5 ml-2">
                 <span class="text-base-content/30 line-through break-all">
                   {% if change.old_value %}{{ change.old_value }}{% else %}—{% endif %}

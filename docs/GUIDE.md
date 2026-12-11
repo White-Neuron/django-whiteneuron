@@ -131,9 +131,36 @@ All domain models should inherit from this. Provides:
 | Feature | Description |
 |---|---|
 | **Soft Delete** | `.delete()` marks `is_deleted=True`, `.hard_delete()` removes permanently, `.restore()` undeletes |
-| **Audit Trail** | Auto-sets `created_by`, `updated_by`, `created_at`, `updated_at` from the current request user |
-| **Auto Notifications** | On `save()`, creates `Notification` objects for all superusers (create/update events) |
-| **M2M Tracking** | Automatically tracks ManyToMany field changes via Django signals, updates timestamps and sends notifications |
+| **Audit Trail** | Auto-sets `created_by`, `updated_by`, `created_at`, `updated_at` from the current request user (`None` outside a request: the system) |
+| **Change history** | Each create / update / soft delete / restore is one `AuditEvent` row (who, when, old → new values, request id); the admin History panel reads it |
+| **Auto Notifications** | On `save()`, sends the event as `Notification`s to the "Notifications config" recipients (all superusers by default) |
+| **M2M Tracking** | Automatically tracks ManyToMany field changes via Django signals, updates timestamps, records and notifies them |
+
+The values to compare with are kept when the record is loaded (`from_db()`), so an update runs no extra `SELECT`. Mutable values (a JSONField's dict / list) are kept as a copy, so `obj.data["k"] = 1; obj.save()` is recorded.
+
+**Who acted.** In a request: the logged-in user. Outside one (management command, shell) the change belongs to the system, shown as "System"; a celery task is recorded as `system:celery:<task name>` (a task run inline, eager, keeps the caller). A task or command acting for someone says so:
+
+```python
+from whiteneuron.base.audit import acting_as
+
+with acting_as(user, label="system:import"):   # user may be None
+    article.save()
+```
+
+**Per model / per field:**
+
+```python
+class Article(BaseModel):
+    class WNMeta:
+        audit_exclude = {"view_count"}   # neither recorded nor notified
+        notify = "create"                # False: never notify; "create": only creations; "all" (default)
+```
+
+Changes of fields whose name contains `password`, or ends in `token`, `secret`, `api_key`, `secret_key` or `private_key` (by the words of the name, split on `_` and camelCase, any case: `access_token`, `ClientSecret`, `stripe_api_key`; not `extra_tokens`, `monthly_token_limit` or `order_token_pct`) are recorded with `***` instead of the values, in the history and in notifications. `WN_AUDIT_REDACT_FIELDS = ["iban", "billing.invoice.note"]` (setting) adds fields (any model, or `app_label.model_name.field`). `save(notification=False)` still skips the notification only; the change stays in the history.
+
+**Retention.** `cleanup_old_activities` deletes old notifications but never the history. The history is kept until `python manage.py cleanup_audit_events --days N` (no default): schedule it (cron, celery beat), or the table grows without limit (a large text field is stored twice per edit).
+
+**Admin.** There is no admin page for `AuditEvent`. One added later must be view-only (no add / change / delete): rows refuse a second `save()` and `delete()`, but `QuerySet.update()` / `.delete()` and the default change / delete permissions still exist.
 
 **Usage:**
 
@@ -503,7 +530,8 @@ SKIP_GUEST_LOGIN=False
 | `init_admin` | Create initial admin user with random password and email notification | `python manage.py init_admin` |
 | `init_guest` | Create guest user account for auto-login | `python manage.py init_guest` |
 | `init_groupuser` | Initialize group users | `python manage.py init_groupuser` |
-| `cleanup_old_activities` | Remove old activity records (configurable retention) | `python manage.py cleanup_old_activities` |
+| `cleanup_old_activities` | Remove old activity records and notifications (configurable retention) | `python manage.py cleanup_old_activities` |
+| `cleanup_audit_events` | Remove change history (`AuditEvent`) older than `--days` (required) | `python manage.py cleanup_audit_events --days 730` |
 | `update_visit_profiles` | Update visit profile data from existing activities | `python manage.py update_visit_profiles` |
 
 ---

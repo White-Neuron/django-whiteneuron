@@ -579,6 +579,7 @@ See `env.example` for the full list.
 | `init_guest` | Create guest user account |
 | `init_groupuser` | Initialize group users |
 | `cleanup_old_activities` | Remove old activity records |
+| `cleanup_audit_events` | Remove change history older than `--days` |
 | `update_visit_profiles` | Update visit profile data |
 
 ## Building & Releasing

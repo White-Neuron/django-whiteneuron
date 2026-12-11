@@ -699,6 +699,8 @@ class UserActivityMiddleware:
         return data
 
 
+import uuid
+
 from .thread_local import thread_local
 from .utils import get_guest_user, log_in_guest, safe_next_url
 import logging
@@ -710,6 +712,7 @@ class ThreadLocalMiddleware:
 
     def __call__(self, request):
         thread_local.request = request
+        request.wn_request_id = uuid.uuid4().hex  # ties the audit events of one request together
         try:
             return self.get_response(request)
         finally:

@@ -129,17 +129,21 @@ def assign_role(actor, member, role_key):
 
 
 def _record(actor, member, before, after):
-    """Into the member's history (the history panel reads these notifications)."""
+    """Into the member's history (AuditEvent) and a notification."""
     from django.urls import reverse
 
     from whiteneuron.notification.models import Notification
+
+    from .audit import change, record_event
 
     names = {r.key: str(r.name or r.key) for r in configured_roles()}
     none = _("no role")
     title = _('Role of "%(member)s" changed from %(before)s to %(after)s by "%(actor)s"') % {
         "member": member, "before": names.get(before, none), "after": names.get(after, none), "actor": actor}
+    changed_data = [change(type(member), "role", before or "", after or "")]
+    record_event(member, "update", changed_data, actor=actor)
     Notification.notify_superusers(
         title=title, content=format_html("<p>{}</p>", title), action="update", flag="info",
         obj_link=reverse("admin:base_user_change", args=[member.pk]), action_by=actor, model=member,
-        changed_data=[{"field_name": "role", "old_value": before or "", "new_value": after or ""}],
+        changed_data=changed_data,
     )
