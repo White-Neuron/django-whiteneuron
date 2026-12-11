@@ -11,17 +11,29 @@ from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import caches
 from django.core.management import call_command
+from django.db import connection, models
 from django.test import TestCase, override_settings
+from django.test.utils import isolate_apps
 from django.urls import reverse
 from django.utils import timezone
 
 from whiteneuron.notification.models import Notification
 
 from .audit import acting_as
-from .models import App, AuditEvent, Mail
+from .models import App, AuditEvent, BaseModel, Mail
 from .testing import package_test_settings
 
 User = get_user_model()
+
+with isolate_apps("whiteneuron.base"):
+    class JSONProbe(BaseModel):
+        """Test-only model (own app registry, table made by the test class): a JSONField."""
+        data = models.JSONField(default=dict)
+        api_token = models.CharField(max_length=50, blank=True)
+
+        class Meta:
+            app_label = "base"
+            db_table = "test_audit_json_probe"
 
 
 def _wnmeta(**options):
@@ -358,3 +370,101 @@ class LegacyHistoryMigrationTests(TestCase):
         self.assertEqual(AuditEvent.objects.count(), 2)
         self._migrate()                                      # running it again adds nothing
         self.assertEqual(AuditEvent.objects.count(), 2)
+
+
+class InPlaceMutationTests(CacheClearMixin, TestCase):
+    """A dict / list changed in place is still a change: the loaded value is kept as a copy."""
+
+    @classmethod
+    def setUpClass(cls):
+        with connection.schema_editor() as editor:   # before the class transaction (SQLite)
+            editor.create_model(JSONProbe)
+        cls.addClassCleanup(cls._drop_table)
+        super().setUpClass()
+
+    @classmethod
+    def _drop_table(cls):
+        with connection.schema_editor() as editor:
+            editor.delete_model(JSONProbe)
+
+    def setUp(self):
+        super().setUp()
+        ContentType.objects.clear_cache()            # the probe's content type is rolled back
+        self.addCleanup(ContentType.objects.clear_cache)
+
+    def test_a_json_field_changed_in_place_is_recorded(self):
+        editor = User.objects.create_user("editor", "e@example.com", "pw")
+        probe = JSONProbe.objects.create(data={"k": 0, "items": [1]})
+        long_ago = timezone.now() - timedelta(days=1)
+        JSONProbe.objects.filter(pk=probe.pk).update(updated_at=long_ago)
+        probe = JSONProbe.objects.get(pk=probe.pk)   # the values to diff against come from from_db()
+        with acting_as(editor):
+            probe.data["k"] = 1
+            probe.data["items"].append(2)
+            probe.save()
+        event = _events(probe).last()
+        self.assertEqual(event.action, "update")
+        self.assertEqual(event.actor, editor)
+        self.assertEqual(event.changed_data, [{"field_name": "data", "old_value": {"k": 0, "items": [1]},
+                                               "new_value": {"k": 1, "items": [1, 2]}}])
+        probe.refresh_from_db()
+        self.assertEqual(probe.data, {"k": 1, "items": [1, 2]})
+        self.assertEqual(probe.updated_by, editor)
+        self.assertGreater(probe.updated_at, long_ago)
+
+    def test_a_change_in_place_after_a_save_is_recorded(self):
+        probe = JSONProbe.objects.create(data={"k": 0})  # the values to diff against come from the save
+        probe.data["k"] = 1
+        probe.save()
+        probe.data["k"] = 2
+        probe.save()
+        self.assertEqual([e.changed_data for e in _events(probe)][1:], [
+            [{"field_name": "data", "old_value": {"k": 0}, "new_value": {"k": 1}}],
+            [{"field_name": "data", "old_value": {"k": 1}, "new_value": {"k": 2}}],
+        ])
+
+    def test_saving_an_untouched_json_field_records_nothing(self):
+        probe = JSONProbe.objects.create(data={"k": 0})
+        probe = JSONProbe.objects.get(pk=probe.pk)
+        probe.save()
+        self.assertEqual(_events(probe).count(), 1)
+
+    @override_settings(WN_AUDIT_REDACT_FIELDS=["data"])
+    def test_secret_looking_fields_are_redacted_without_any_setting(self):
+        probe = JSONProbe.objects.create(data={"k": 0}, api_token="old-token-value")
+        probe.api_token = "new-token-value"
+        probe.data = {"k": 1}
+        probe.save()
+        self.assertEqual(_events(probe).last().changed_data, [   # the setting adds to the defaults
+            {"field_name": "data", "old_value": "***", "new_value": "***"},
+            {"field_name": "api_token", "old_value": "***", "new_value": "***"},
+        ])
+
+
+class DefaultRedactionTests(TestCase):
+    def test_names_containing_a_secret_word_are_redacted_in_any_case(self):
+        from .audit import is_redacted
+
+        for name in ("password", "password_hash", "access_token", "ClientSecret", "API_KEY", "stripe_api_key"):
+            self.assertTrue(is_redacted(App, name), name)
+        for name in ("name", "permission", "url", "category"):
+            self.assertFalse(is_redacted(App, name), name)
+
+
+class EagerCeleryTests(CacheClearMixin, TestCase):
+    def test_a_task_run_inline_keeps_the_caller_as_the_actor(self):
+        from types import SimpleNamespace
+
+        from . import audit
+
+        editor = User.objects.create_user("editor", "e@example.com", "pw")
+        task = SimpleNamespace(name="shop.tasks.sync", request=SimpleNamespace(is_eager=True))
+        with acting_as(editor):
+            audit._celery_task_started(task_id="t-eager", task=task)
+            try:
+                app = App.objects.create(name="from an eager task")
+            finally:
+                audit._celery_task_finished(task_id="t-eager")
+        event = _events(app).get()
+        self.assertEqual(event.actor, editor)
+        self.assertEqual(event.actor_label, "editor")

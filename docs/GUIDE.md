@@ -136,9 +136,9 @@ All domain models should inherit from this. Provides:
 | **Auto Notifications** | On `save()`, sends the event as `Notification`s to the "Notifications config" recipients (all superusers by default) |
 | **M2M Tracking** | Automatically tracks ManyToMany field changes via Django signals, updates timestamps, records and notifies them |
 
-The values to compare with are kept when the record is loaded (`from_db()`), so an update runs no extra `SELECT`.
+The values to compare with are kept when the record is loaded (`from_db()`), so an update runs no extra `SELECT`. Mutable values (a JSONField's dict / list) are kept as a copy, so `obj.data["k"] = 1; obj.save()` is recorded.
 
-**Who acted.** In a request: the logged-in user. Outside one (management command, shell) the change belongs to the system, shown as "System"; a celery task is recorded as `system:celery:<task name>`. A task or command acting for someone says so:
+**Who acted.** In a request: the logged-in user. Outside one (management command, shell) the change belongs to the system, shown as "System"; a celery task is recorded as `system:celery:<task name>` (a task run inline, eager, keeps the caller). A task or command acting for someone says so:
 
 ```python
 from whiteneuron.base.audit import acting_as
@@ -156,9 +156,11 @@ class Article(BaseModel):
         notify = "create"                # False: never notify; "create": only creations; "all" (default)
 ```
 
-`WN_AUDIT_REDACT_FIELDS = ["password", "billing.invoice.iban"]` (setting) records changes of these fields (any model, or `app_label.model_name.field`) with `***` instead of the values, in the history and in notifications. `save(notification=False)` still skips the notification only; the change stays in the history.
+Changes of fields whose name contains `password`, `token`, `secret` or `api_key` (any case: `access_token`, `ClientSecret`) are recorded with `***` instead of the values, in the history and in notifications. `WN_AUDIT_REDACT_FIELDS = ["iban", "billing.invoice.note"]` (setting) adds fields (any model, or `app_label.model_name.field`). `save(notification=False)` still skips the notification only; the change stays in the history.
 
-**Retention.** `cleanup_old_activities` deletes old notifications but never the history. The history is kept until `python manage.py cleanup_audit_events --days N` (no default).
+**Retention.** `cleanup_old_activities` deletes old notifications but never the history. The history is kept until `python manage.py cleanup_audit_events --days N` (no default): schedule it (cron, celery beat), or the table grows without limit (a large text field is stored twice per edit).
+
+**Admin.** There is no admin page for `AuditEvent`. One added later must be view-only (no add / change / delete): rows refuse a second `save()` and `delete()`, but `QuerySet.update()` / `.delete()` and the default change / delete permissions still exist.
 
 **Usage:**
 

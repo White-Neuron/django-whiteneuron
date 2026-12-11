@@ -537,8 +537,17 @@ class BaseManager(models.Manager):
     def get_queryset(self):
         return super(BaseManager, self).get_queryset().filter(is_hidden=False, is_deleted=False)
 
+import copy
+import datetime
+import decimal
 from django.db.models.fields.files import FieldFile
 from django.urls import reverse
+
+# Values that cannot change in place: kept as they are in the snapshot, no copy
+_WN_IMMUTABLE = (type(None), str, bytes, int, float, bool, decimal.Decimal,
+                 datetime.date, datetime.time, datetime.timedelta, uuid.UUID)
+
+
 class BaseModel(SoftDeleteModel):
     id= models.AutoField(primary_key=True)
 
@@ -574,7 +583,7 @@ class BaseModel(SoftDeleteModel):
     def from_db(cls, db, field_names, values):
         instance = super().from_db(db, field_names, values)
         # what the database holds, to diff against on save (no second SELECT)
-        instance._wn_loaded = dict(zip(field_names, values))
+        instance._wn_loaded = {name: cls._wn_snapshot(value) for name, value in zip(field_names, values)}
         return instance
 
     def refresh_from_db(self, using=None, fields=None, from_queryset=None):
@@ -585,13 +594,28 @@ class BaseModel(SoftDeleteModel):
     def _wn_raw(value):
         return value.name if isinstance(value, FieldFile) else value
 
+    @classmethod
+    def _wn_snapshot(cls, value):
+        """The value to keep for the next diff: a copy when it can change in place.
+
+        A JSONField's dict / list (or any mutable value) is the very object on the instance;
+        without a copy, ``obj.data["k"] = 1; obj.save()`` would compare the object with itself.
+        """
+        value = cls._wn_raw(value)
+        if isinstance(value, _WN_IMMUTABLE):
+            return value
+        try:
+            return copy.deepcopy(value)
+        except Exception:  # not copyable: compare by reference, as before
+            return value
+
     def _wn_remember(self, fields=None):
         """Note the current values of ``fields`` (all loaded ones when None) as the stored ones."""
         names = set(fields) if fields is not None else None
         loaded = dict(self.__dict__.get('_wn_loaded') or {})  # new dict: copies of an instance share the old
         for f in self._meta.concrete_fields:
             if f.attname in self.__dict__ and (names is None or f.name in names or f.attname in names):
-                loaded[f.attname] = self._wn_raw(self.__dict__[f.attname])
+                loaded[f.attname] = self._wn_snapshot(self.__dict__[f.attname])
         self._wn_loaded = loaded
 
     @staticmethod

@@ -15,8 +15,11 @@ Per model, in the model class::
         audit_exclude = {"last_seen"}   # changes to these fields are neither recorded nor notified
         notify = "all"                  # False: no notification, "create": only for creations
 
-``WN_AUDIT_REDACT_FIELDS`` (setting): field names (``"password"``) or
-``"app_label.model_name.field"`` whose changes are recorded with ``***`` instead of the values.
+Fields whose changes are recorded with ``***`` instead of the values:
+- by default, every field whose name contains ``password``, ``token``, ``secret`` or ``api_key``
+  (any case, e.g. ``access_token``, ``ClientSecret``);
+- plus those of the ``WN_AUDIT_REDACT_FIELDS`` setting: field names (``"iban"``) or
+  ``"app_label.model_name.field"``.
 """
 import contextvars
 import json
@@ -96,7 +99,14 @@ def should_notify(model, action):
     return True
 
 
+# Always redacted: a field whose name contains one of these (case-insensitive)
+DEFAULT_REDACT_PARTS = ("password", "token", "secret", "api_key")
+
+
 def is_redacted(model, field_name):
+    lowered = field_name.lower()
+    if any(part in lowered for part in DEFAULT_REDACT_PARTS):
+        return True
     names = getattr(settings, "WN_AUDIT_REDACT_FIELDS", None) or ()
     meta = model._meta
     return field_name in names or f"{meta.app_label}.{meta.model_name}.{field_name}" in names
@@ -135,6 +145,8 @@ _celery_tokens = {}
 
 
 def _celery_task_started(task_id=None, task=None, **kwargs):
+    if getattr(getattr(task, "request", None), "is_eager", False):
+        return  # run inline (CELERY_TASK_ALWAYS_EAGER, .apply()): the caller still acts
     name = getattr(task, "name", None) or "task"
     _celery_tokens[task_id] = _acting.set((None, f"system:celery:{name}"[:100]))
 
