@@ -472,6 +472,56 @@ class UiModalCssRegressionTests(TestCase):
             self.assertIn(decl, rule)
 
 
+class ThemeColorRegressionTests(SimpleTestCase):
+    """daisyUI themes re-color Unfold (scripts/gen-themes.mjs). Unfold draws white text on bg-primary-600 (its
+    primary buttons) and its cards, fields and active tabs on bg-white, whatever the theme."""
+
+    @staticmethod
+    def _themes():
+        from whiteneuron.base.themes import DAISYUI_THEMES
+
+        css = (Path(__file__).resolve().parents[1] / "static" / "base" / "css" / "styles.css").read_text()
+        for name, scheme in DAISYUI_THEMES.items():
+            if name in ("light", "dark"):  # these keep the project's UNFOLD["COLORS"]
+                continue
+            block = re.search(r"html\[data-theme=%s\]\{([^}]*)\}" % re.escape(name), css)
+            assert block, f"no Unfold colors for theme {name}"
+            yield name, scheme, dict(re.findall(r"(--[\w-]+):([^;]+)", block.group(1)))
+
+    @staticmethod
+    def _contrast_with_white(color):
+        L, C, h = re.fullmatch(r"oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)", color.strip()).groups()
+        import math
+
+        L, C, h = float(L) / 100, float(C), math.radians(float(h))
+        a, b = C * math.cos(h), C * math.sin(h)
+        l_, m_, s_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, (
+            L - 0.0894841775 * a - 1.291485548 * b
+        ) ** 3
+        rgb = (
+            4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+            -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+            -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+        )
+        r, g, bl = (min(1, max(0, c)) for c in rgb)
+        return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05)
+
+    def test_white_text_on_a_themes_primary_buttons_is_readable(self):
+        # retro, coffee, cupcake... gave about 2:1 before: their primary is light
+        for name, _, colors in self._themes():
+            for weight in (600, 700, 800, 900, 950):
+                with self.subTest(theme=name, weight=weight):
+                    self.assertGreaterEqual(self._contrast_with_white(colors[f"--color-primary-{weight}"]), 4.5)
+
+    def test_unfolds_white_surfaces_take_a_light_themes_own_surface(self):
+        for name, scheme, colors in self._themes():
+            with self.subTest(theme=name):
+                if scheme == "light":
+                    self.assertIn("--color-white", colors)  # cards stayed pure white on a cream admin
+                else:
+                    self.assertNotIn("--color-white", colors)  # white is text there
+
+
 class AnnouncementContentTests(TestCase):
     def _get(self):
         from whiteneuron.base.views import get_announcement_content

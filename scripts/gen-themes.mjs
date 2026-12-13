@@ -65,6 +65,42 @@ const mix = (color, pct, other) => {
   return format(x.map((c, i) => c * t + y[i] * (1 - t)));
 };
 
+// Contrast with white text (WCAG 2): unfold draws its primary buttons, the sidebar's active
+// badge and other marks as text-white on bg-primary-600, whatever the theme. A theme whose
+// primary is light (retro, coffee, lemonade...) gave about 2:1 there. From 600 on, a step is
+// made darker (lower L, same hue and chroma) until white on it reaches MIN_CONTRAST, and each
+// step stays darker than the one before.
+const MIN_CONTRAST = 4.5;
+const toLinearSrgb = ([L, a, b]) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((c) => Math.min(1, Math.max(0, c)));
+};
+const contrastWithWhite = (color) => {
+  const [r, g, b] = toLinearSrgb(parse(color));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+};
+const darker = (color, step = 0.005) => {
+  const [L, a, b] = parse(color);
+  return format([Math.max(0, L - step), a, b]);
+};
+const lightness = (color) => parse(color)[0];
+const readableUnderWhite = (scale) => {
+  let previous = null;
+  for (const w of [600, 700, 800, 900, 950]) {
+    let c = scale[w];
+    while (contrastWithWhite(c) < MIN_CONTRAST && lightness(c) > 0) c = darker(c);
+    while (previous !== null && lightness(c) > lightness(previous) - 0.04 && lightness(c) > 0) c = darker(c);
+    scale[w] = previous = c;
+  }
+  return scale;
+};
+
 // Weight -> [percentage of primary, mixed with]. 500 is the theme primary itself.
 const PRIMARY_STEPS = {
   50: [8, WHITE], 100: [16, WHITE], 200: [32, WHITE], 300: [52, WHITE], 400: [76, WHITE],
@@ -126,9 +162,9 @@ for (const name of names) {
   // 2) unfold tokens. html[...] (0,1,1) beats unfold's inline ":root" (0,1,0).
   if (!KEEP_UNFOLD_COLORS.has(name)) {
     const unfoldVars = {};
-    for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) {
-      unfoldVars[`--color-primary-${w}`] = mix(theme["--color-primary"], pct, other);
-    }
+    const primary = {};
+    for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) primary[w] = mix(theme["--color-primary"], pct, other);
+    for (const [w, c] of Object.entries(readableUnderWhite(primary))) unfoldVars[`--color-primary-${w}`] = c;
     const steps = scheme === "dark" ? BASE_STEPS_DARK : BASE_STEPS_LIGHT;
     for (const [w, step] of Object.entries(steps)) {
       unfoldVars[`--color-base-${w}`] = typeof step === "string"
@@ -136,6 +172,11 @@ for (const name of names) {
         : mix(theme["--color-base-content"], step, theme["--color-base-100"]);
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
+    // unfold's cards, fields, active tabs and main area are bg-white (var(--color-white)): on a
+    // light theme they take the theme's own surface, as the sidebar and the page already do,
+    // instead of staying pure white on a cream or pastel admin. Dark themes keep white: unfold
+    // draws their surfaces with dark:bg-base-*, and white there is text.
+    if (scheme === "light") unfoldVars["--color-white"] = theme["--color-base-100"];
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
   }
 }

@@ -11,6 +11,12 @@
 - **Tests**: 25 API tests (`base/tests_api.py`): public fields, `503` and hidden errors, readiness memo, per-call cache-check keys, superuser / token access (staff denied), probe exemptions and blacklist, notification ownership / filters / paging / CSRF / badge cache / sanitized content and links, announcement seen per version (including versions over 100 characters).
 - **Upgrade**: `migrate` (`notification.0014_announcement_receipt`), then add `path("api/", include("whiteneuron.api_urls"))` to the project URLconf.
 
+**Fix: daisyUI themes keep Unfold readable**
+- **Fixed**: white text on a theme's primary buttons was hard to read (about 2:1 on retro, coffee, cupcake and other themes with a light primary): Unfold draws its buttons as `text-white` on `bg-primary-600`. `scripts/gen-themes.mjs` now darkens a theme's `primary-600` to `primary-950` (same hue and chroma) until white on it reaches 4.5:1 (WCAG AA), each step darker than the one before. `light` and `dark` keep the project's `UNFOLD["COLORS"]` as before.
+- **Fixed**: on a light theme, Unfold's cards, fields, active tabs and main area stayed pure white on a cream or pastel admin: they are `bg-white`. A light theme now sets `--color-white` to its own `base-100`; dark themes keep white (it is text there).
+- **Tests**: every derived theme's `primary-600`–`950` holds 4.5:1 with white; light themes set `--color-white`, dark ones do not.
+- **Upgrade**: `collectstatic` (`base/css/styles.css`). No migrations or settings.
+
 ### v0.4.1.2 (2026-10-30) — latest
 **Patch release: admin reads properly in Vietnamese (login password label, KPI comparisons, dated 28-day chart, Markdown editor)**
 - **Fixed**: the login page's password field read "Password" in every language: `LoginForm` redefined it without a label. It now has `label=_("Password")` and `strip=False`, like `AuthenticationForm`'s own field.
