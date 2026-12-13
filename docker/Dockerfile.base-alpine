@@ -34,6 +34,16 @@ RUN --mount=type=bind,target=/tmp/src,rw \
     pip install --no-cache-dir --no-deps /tmp/src && \
     python -c 'import importlib.metadata as m, os, sys; from pip._vendor.packaging.version import Version as V; w = os.environ.get("WHITENEURON_VERSION", ""); i = m.version("django-whiteneuron"); sys.exit(f"WHITENEURON_VERSION={w} but the source is {i}" if w and V(w.lstrip("v")) != V(i) else 0)' && \
     apk del .build-deps && \
+    # 101 is our group's id (earlier releases: volumes stay writable). Since 2026-12-11 the
+    # upgraded base image has a system group of its own there (addgroup: gid '101' in use): move
+    # it out of the way, unless it owns files, in which case stop and say which.
+    taken="$(getent group 101 | cut -d: -f1)" && \
+    if [ -n "$taken" ]; then \
+      owned="$(find / -xdev -group 101 2>/dev/null | head -5)"; \
+      echo "gid 101 was taken by group '$taken'${owned:+, which owns: $owned}"; \
+      [ -z "$owned" ] || exit 1; \
+      delgroup "$taken"; \
+    fi && \
     addgroup -S -g 101 appuser && \
     adduser -S -u 100 -G appuser -h /app appuser
 
