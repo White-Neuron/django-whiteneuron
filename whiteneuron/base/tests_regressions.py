@@ -590,8 +590,8 @@ class ThemeColorRegressionTests(SimpleTestCase):
             if "background-color:var(--wn-surface)" not in body.replace(" ", ""):
                 continue
             for selector in selectors:
-                scope = re.match(r":where\(html\[data-theme=([\w-]+)\]\) (.+)", selector)
-                self.assertIsNotNone(scope, f"{selector}: the theme scope must be in :where(), adding no weight")
+                scope = re.match(r":where\(html\[data-theme=([\w-]+)\]:not\(\.dark\)\) (.+)", selector)
+                self.assertIsNotNone(scope, f"{selector}: the theme scope must be in :where(), adding no weight, and leave out unfold's dark mode (html.dark), whose surfaces are its own")
                 found.setdefault(scope.group(1), {})[scope.group(2)] = layer
         return found
 

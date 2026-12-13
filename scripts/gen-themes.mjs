@@ -230,9 +230,11 @@ for (const name of names) {
     // checked:bg-primary-600, an open dialog.ui-modal's dim layer): each selector keeps its own
     // specificity (the theme scope in :where(), no :is() list, which takes its heaviest member),
     // and it sits in the cascade layer of unfold's own rule, so it beats that rule only by
-    // coming after it. Dark themes keep all of it: unfold draws their surfaces with dark:bg-base-*.
+    // coming after it. Dark themes keep all of it: unfold draws their surfaces with dark:bg-base-*;
+    // so does unfold's dark mode under a light theme (html.dark, set by its own theme switch on the
+    // login page while wnTheme stays), hence :not(.dark) in the scope.
     if (scheme === "light") {
-      const scope = `:where(html[data-theme="${name}"])`;
+      const scope = `:where(html[data-theme="${name}"]:not(.dark))`;
       const rule = (list, indent) =>
         `${indent}${list.map((s) => `${scope} ${s}`).join(`,\n${indent}`)} {\n${indent}  background-color: var(--wn-surface);\n${indent}}\n`;
       css += `@layer utilities {\n${rule(UNFOLD_WHITE_SURFACES.utilities, "  ")}}\n`;
