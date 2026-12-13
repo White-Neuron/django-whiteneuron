@@ -129,19 +129,25 @@ const FONT = {
 };
 
 // unfold's own rules that paint a surface with an opaque var(--color-white) background outside
-// dark mode (unfold/static/unfold/css/styles.css; tests_regressions checks each is still there)
-const UNFOLD_WHITE_SURFACES = [
-  ".bg-white",
-  ".hover\\:bg-white:hover",
-  ".\\[\\&\\>\\.active\\]\\:bg-white>.active",
-  ".\\[\\&\\>\\.active\\]\\:hover\\:bg-white>.active:hover",
-  "dialog",
-  ".calendarbox",
-  ".clockbox",
-  ".select2.select2-container",
-  ".select2-container.select2-container--open .select2-dropdown",
-  "div.djangoql-completion",
-];
+// dark mode (unfold/static/unfold/css/styles.css), by the cascade layer unfold puts them in: each
+// is repainted in that same layer, so it wins only over unfold's own rule, by coming after it
+// (tests_regressions checks each selector is still there, in that layer)
+const UNFOLD_WHITE_SURFACES = {
+  utilities: [
+    ".bg-white",
+    ".hover\\:bg-white:hover",
+    ".\\[\\&\\>\\.active\\]\\:bg-white>.active",
+    ".\\[\\&\\>\\.active\\]\\:hover\\:bg-white>.active:hover",
+  ],
+  unlayered: [
+    "dialog",
+    ".calendarbox",
+    ".clockbox",
+    ".select2.select2-container",
+    ".select2-container.select2-container--open .select2-dropdown",
+    "div.djangoql-completion",
+  ],
+};
 
 const decl = (vars) =>
   Object.entries(vars)
@@ -193,12 +199,20 @@ for (const name of names) {
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
     // unfold's cards, fields, active tabs, dialogs and main area are bg-white: on a light theme
     // they take the theme's own surface, as the sidebar and the page already do, instead of
-    // staying pure white on a cream or pastel admin. Only those backgrounds: --color-white is
-    // also the colour of text-white (white text on the primary buttons), so it is not touched,
-    // and a background not listed here stays white, as before. Dark themes keep all of it:
-    // unfold draws their surfaces with dark:bg-base-*, which this rule would outrank.
+    // staying pure white on a cream or pastel admin. Only those backgrounds, and only where
+    // they would be white: --color-white is also the colour of text-white (white text on the
+    // primary buttons), so it is not touched; a background not listed here stays white, as
+    // before. The rule must not outrank anything that paints over bg-white (a ticked checkbox's
+    // checked:bg-primary-600, an open dialog.ui-modal's dim layer): each selector keeps its own
+    // specificity (the theme scope in :where(), no :is() list, which takes its heaviest member),
+    // and it sits in the cascade layer of unfold's own rule, so it beats that rule only by
+    // coming after it. Dark themes keep all of it: unfold draws their surfaces with dark:bg-base-*.
     if (scheme === "light") {
-      css += `html[data-theme="${name}"] :is(${UNFOLD_WHITE_SURFACES.join(", ")}) {\n  background-color: var(--wn-surface);\n}\n`;
+      const scope = `:where(html[data-theme="${name}"])`;
+      const rule = (list, indent) =>
+        `${indent}${list.map((s) => `${scope} ${s}`).join(`,\n${indent}`)} {\n${indent}  background-color: var(--wn-surface);\n${indent}}\n`;
+      css += `@layer utilities {\n${rule(UNFOLD_WHITE_SURFACES.utilities, "  ")}}\n`;
+      css += rule(UNFOLD_WHITE_SURFACES.unlayered, "");
     }
   }
 }

@@ -188,7 +188,20 @@ html[data-theme="acid"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(98% 0 0);
 }
-html[data-theme="acid"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="acid"]) .bg-white,
+  :where(html[data-theme="acid"]) .hover\:bg-white:hover,
+  :where(html[data-theme="acid"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="acid"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="acid"]) dialog,
+:where(html[data-theme="acid"]) .calendarbox,
+:where(html[data-theme="acid"]) .clockbox,
+:where(html[data-theme="acid"]) .select2.select2-container,
+:where(html[data-theme="acid"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="acid"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -316,7 +329,20 @@ html[data-theme="autumn"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(95.814% 0 0);
 }
-html[data-theme="autumn"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="autumn"]) .bg-white,
+  :where(html[data-theme="autumn"]) .hover\:bg-white:hover,
+  :where(html[data-theme="autumn"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="autumn"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="autumn"]) dialog,
+:where(html[data-theme="autumn"]) .calendarbox,
+:where(html[data-theme="autumn"]) .clockbox,
+:where(html[data-theme="autumn"]) .select2.select2-container,
+:where(html[data-theme="autumn"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="autumn"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -444,7 +470,20 @@ html[data-theme="bumblebee"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="bumblebee"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="bumblebee"]) .bg-white,
+  :where(html[data-theme="bumblebee"]) .hover\:bg-white:hover,
+  :where(html[data-theme="bumblebee"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="bumblebee"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="bumblebee"]) dialog,
+:where(html[data-theme="bumblebee"]) .calendarbox,
+:where(html[data-theme="bumblebee"]) .clockbox,
+:where(html[data-theme="bumblebee"]) .select2.select2-container,
+:where(html[data-theme="bumblebee"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="bumblebee"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -572,7 +611,20 @@ html[data-theme="caramellatte"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(98% 0.016 73.684);
 }
-html[data-theme="caramellatte"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="caramellatte"]) .bg-white,
+  :where(html[data-theme="caramellatte"]) .hover\:bg-white:hover,
+  :where(html[data-theme="caramellatte"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="caramellatte"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="caramellatte"]) dialog,
+:where(html[data-theme="caramellatte"]) .calendarbox,
+:where(html[data-theme="caramellatte"]) .clockbox,
+:where(html[data-theme="caramellatte"]) .select2.select2-container,
+:where(html[data-theme="caramellatte"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="caramellatte"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -638,7 +690,20 @@ html[data-theme="cmyk"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="cmyk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="cmyk"]) .bg-white,
+  :where(html[data-theme="cmyk"]) .hover\:bg-white:hover,
+  :where(html[data-theme="cmyk"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="cmyk"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="cmyk"]) dialog,
+:where(html[data-theme="cmyk"]) .calendarbox,
+:where(html[data-theme="cmyk"]) .clockbox,
+:where(html[data-theme="cmyk"]) .select2.select2-container,
+:where(html[data-theme="cmyk"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="cmyk"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -766,7 +831,20 @@ html[data-theme="corporate"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="corporate"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="corporate"]) .bg-white,
+  :where(html[data-theme="corporate"]) .hover\:bg-white:hover,
+  :where(html[data-theme="corporate"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="corporate"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="corporate"]) dialog,
+:where(html[data-theme="corporate"]) .calendarbox,
+:where(html[data-theme="corporate"]) .clockbox,
+:where(html[data-theme="corporate"]) .select2.select2-container,
+:where(html[data-theme="corporate"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="corporate"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -832,7 +910,20 @@ html[data-theme="cupcake"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(97.788% 0.004 56.375);
 }
-html[data-theme="cupcake"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="cupcake"]) .bg-white,
+  :where(html[data-theme="cupcake"]) .hover\:bg-white:hover,
+  :where(html[data-theme="cupcake"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="cupcake"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="cupcake"]) dialog,
+:where(html[data-theme="cupcake"]) .calendarbox,
+:where(html[data-theme="cupcake"]) .clockbox,
+:where(html[data-theme="cupcake"]) .select2.select2-container,
+:where(html[data-theme="cupcake"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="cupcake"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -898,7 +989,20 @@ html[data-theme="cyberpunk"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(94.51% 0.179 104.32);
 }
-html[data-theme="cyberpunk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="cyberpunk"]) .bg-white,
+  :where(html[data-theme="cyberpunk"]) .hover\:bg-white:hover,
+  :where(html[data-theme="cyberpunk"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="cyberpunk"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="cyberpunk"]) dialog,
+:where(html[data-theme="cyberpunk"]) .calendarbox,
+:where(html[data-theme="cyberpunk"]) .clockbox,
+:where(html[data-theme="cyberpunk"]) .select2.select2-container,
+:where(html[data-theme="cyberpunk"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="cyberpunk"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1088,7 +1192,20 @@ html[data-theme="emerald"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="emerald"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="emerald"]) .bg-white,
+  :where(html[data-theme="emerald"]) .hover\:bg-white:hover,
+  :where(html[data-theme="emerald"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="emerald"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="emerald"]) dialog,
+:where(html[data-theme="emerald"]) .calendarbox,
+:where(html[data-theme="emerald"]) .clockbox,
+:where(html[data-theme="emerald"]) .select2.select2-container,
+:where(html[data-theme="emerald"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="emerald"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1154,7 +1271,20 @@ html[data-theme="fantasy"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="fantasy"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="fantasy"]) .bg-white,
+  :where(html[data-theme="fantasy"]) .hover\:bg-white:hover,
+  :where(html[data-theme="fantasy"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="fantasy"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="fantasy"]) dialog,
+:where(html[data-theme="fantasy"]) .calendarbox,
+:where(html[data-theme="fantasy"]) .clockbox,
+:where(html[data-theme="fantasy"]) .select2.select2-container,
+:where(html[data-theme="fantasy"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="fantasy"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1282,7 +1412,20 @@ html[data-theme="garden"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(92.951% 0.002 17.197);
 }
-html[data-theme="garden"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="garden"]) .bg-white,
+  :where(html[data-theme="garden"]) .hover\:bg-white:hover,
+  :where(html[data-theme="garden"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="garden"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="garden"]) dialog,
+:where(html[data-theme="garden"]) .calendarbox,
+:where(html[data-theme="garden"]) .clockbox,
+:where(html[data-theme="garden"]) .select2.select2-container,
+:where(html[data-theme="garden"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="garden"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1410,7 +1553,20 @@ html[data-theme="lemonade"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(98.71% 0.02 123.72);
 }
-html[data-theme="lemonade"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="lemonade"]) .bg-white,
+  :where(html[data-theme="lemonade"]) .hover\:bg-white:hover,
+  :where(html[data-theme="lemonade"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="lemonade"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="lemonade"]) dialog,
+:where(html[data-theme="lemonade"]) .calendarbox,
+:where(html[data-theme="lemonade"]) .clockbox,
+:where(html[data-theme="lemonade"]) .select2.select2-container,
+:where(html[data-theme="lemonade"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="lemonade"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1476,7 +1632,20 @@ html[data-theme="lofi"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="lofi"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="lofi"]) .bg-white,
+  :where(html[data-theme="lofi"]) .hover\:bg-white:hover,
+  :where(html[data-theme="lofi"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="lofi"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="lofi"]) dialog,
+:where(html[data-theme="lofi"]) .calendarbox,
+:where(html[data-theme="lofi"]) .clockbox,
+:where(html[data-theme="lofi"]) .select2.select2-container,
+:where(html[data-theme="lofi"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="lofi"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1666,7 +1835,20 @@ html[data-theme="nord"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(95.127% 0.007 260.731);
 }
-html[data-theme="nord"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="nord"]) .bg-white,
+  :where(html[data-theme="nord"]) .hover\:bg-white:hover,
+  :where(html[data-theme="nord"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="nord"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="nord"]) dialog,
+:where(html[data-theme="nord"]) .calendarbox,
+:where(html[data-theme="nord"]) .clockbox,
+:where(html[data-theme="nord"]) .select2.select2-container,
+:where(html[data-theme="nord"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="nord"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1732,7 +1914,20 @@ html[data-theme="pastel"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="pastel"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="pastel"]) .bg-white,
+  :where(html[data-theme="pastel"]) .hover\:bg-white:hover,
+  :where(html[data-theme="pastel"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="pastel"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="pastel"]) dialog,
+:where(html[data-theme="pastel"]) .calendarbox,
+:where(html[data-theme="pastel"]) .clockbox,
+:where(html[data-theme="pastel"]) .select2.select2-container,
+:where(html[data-theme="pastel"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="pastel"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1798,7 +1993,20 @@ html[data-theme="retro"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(91.637% 0.034 90.515);
 }
-html[data-theme="retro"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="retro"]) .bg-white,
+  :where(html[data-theme="retro"]) .hover\:bg-white:hover,
+  :where(html[data-theme="retro"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="retro"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="retro"]) dialog,
+:where(html[data-theme="retro"]) .calendarbox,
+:where(html[data-theme="retro"]) .clockbox,
+:where(html[data-theme="retro"]) .select2.select2-container,
+:where(html[data-theme="retro"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="retro"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -1864,7 +2072,20 @@ html[data-theme="silk"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(97% 0.0035 67.78);
 }
-html[data-theme="silk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="silk"]) .bg-white,
+  :where(html[data-theme="silk"]) .hover\:bg-white:hover,
+  :where(html[data-theme="silk"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="silk"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="silk"]) dialog,
+:where(html[data-theme="silk"]) .calendarbox,
+:where(html[data-theme="silk"]) .clockbox,
+:where(html[data-theme="silk"]) .select2.select2-container,
+:where(html[data-theme="silk"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="silk"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -2054,7 +2275,20 @@ html[data-theme="valentine"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(97% 0.014 343.198);
 }
-html[data-theme="valentine"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="valentine"]) .bg-white,
+  :where(html[data-theme="valentine"]) .hover\:bg-white:hover,
+  :where(html[data-theme="valentine"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="valentine"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="valentine"]) dialog,
+:where(html[data-theme="valentine"]) .calendarbox,
+:where(html[data-theme="valentine"]) .clockbox,
+:where(html[data-theme="valentine"]) .select2.select2-container,
+:where(html[data-theme="valentine"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="valentine"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -2120,7 +2354,20 @@ html[data-theme="winter"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="winter"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="winter"]) .bg-white,
+  :where(html[data-theme="winter"]) .hover\:bg-white:hover,
+  :where(html[data-theme="winter"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="winter"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="winter"]) dialog,
+:where(html[data-theme="winter"]) .calendarbox,
+:where(html[data-theme="winter"]) .clockbox,
+:where(html[data-theme="winter"]) .select2.select2-container,
+:where(html[data-theme="winter"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="winter"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }
 
@@ -2186,6 +2433,19 @@ html[data-theme="wireframe"] {
   --color-font-important-dark: var(--color-base-100);
   --wn-surface: oklch(100% 0 0);
 }
-html[data-theme="wireframe"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+@layer utilities {
+  :where(html[data-theme="wireframe"]) .bg-white,
+  :where(html[data-theme="wireframe"]) .hover\:bg-white:hover,
+  :where(html[data-theme="wireframe"]) .\[\&\>\.active\]\:bg-white>.active,
+  :where(html[data-theme="wireframe"]) .\[\&\>\.active\]\:hover\:bg-white>.active:hover {
+    background-color: var(--wn-surface);
+  }
+}
+:where(html[data-theme="wireframe"]) dialog,
+:where(html[data-theme="wireframe"]) .calendarbox,
+:where(html[data-theme="wireframe"]) .clockbox,
+:where(html[data-theme="wireframe"]) .select2.select2-container,
+:where(html[data-theme="wireframe"]) .select2-container.select2-container--open .select2-dropdown,
+:where(html[data-theme="wireframe"]) div.djangoql-completion {
   background-color: var(--wn-surface);
 }

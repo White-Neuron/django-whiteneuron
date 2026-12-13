@@ -547,33 +547,71 @@ class ThemeColorRegressionTests(SimpleTestCase):
                 with self.subTest(theme=name, lightness=lightness):
                     self.assertTrue(lower == 0 or upper - lower >= 0.04 - 0.0005)
 
+    @staticmethod
+    def _rules(css):
+        """(cascade layer or None, selectors, declarations) of every style rule; @media and @supports are not
+        layers and are looked through"""
+        rules, stack, start = [], [], 0
+        for i, ch in enumerate(css):
+            if ch == "{":
+                stack.append(css[start:i].strip())
+                start = i + 1
+            elif ch == "}":
+                body = css[start:i]
+                head = stack.pop() if stack else ""
+                if head and not head.startswith("@") and "{" not in body:
+                    layers = [h[len("@layer "):].strip() for h in stack if h.startswith("@layer ")]
+                    selectors = [s.strip() for s in re.split(r",(?![^(]*\))", head)]
+                    rules.append((layers[-1] if layers else None, selectors, body))
+                start = i + 1
+            elif ch == ";" and not stack:
+                start = i + 1
+        return rules
+
+    def _repainted(self):
+        """{theme: {selector: layer}} of the rules that paint a light theme's surface over unfold's white"""
+        found = {}
+        for layer, selectors, body in self._rules(self.CSS.read_text()):
+            if "background-color:var(--wn-surface)" not in body.replace(" ", ""):
+                continue
+            for selector in selectors:
+                scope = re.match(r":where\(html\[data-theme=([\w-]+)\]\) (.+)", selector)
+                self.assertIsNotNone(scope, f"{selector}: the theme scope must be in :where(), adding no weight")
+                found.setdefault(scope.group(1), {})[scope.group(2)] = layer
+        return found
+
     def test_unfolds_white_surfaces_take_a_light_themes_own_surface(self):
         css = self.CSS.read_text()
+        repainted = self._repainted()
         for name, scheme, colors in self._themes():
-            rule = re.search(r"html\[data-theme=%s\] :is\(([^{]*)\)\{background-color:var\(--wn-surface\)\}"
-                             % re.escape(name), css)
             with self.subTest(theme=name):
                 self.assertNotIn("--color-white", colors)  # text-white is white text on the primary buttons
                 if scheme == "light":
                     daisy = re.search(r"\[data-theme=%s\]\{([^}]*)\}" % re.escape(name), css).group(1)
                     base_100 = re.search(r"--ui-color-base-100:([^;]+)", daisy).group(1)
                     self.assertEqual(colors.get("--wn-surface"), base_100)  # cards stayed pure white on cream
-                    self.assertIsNotNone(rule)
+                    self.assertIn(".bg-white", repainted.get(name, {}))
                 else:  # dark:bg-base-* draws them; this rule would outrank it
                     self.assertNotIn("--wn-surface", colors)
-                    self.assertIsNone(rule)
+                    self.assertNotIn(name, repainted)
 
-    def test_the_surfaces_repainted_are_unfolds_own(self):
-        # gen-themes.mjs lists Unfold's white backgrounds by selector: one Unfold renames is no longer repainted
-        unfold = self._unfold_css()
-        painted = set()
-        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", unfold):
+    def test_a_repainted_surface_outranks_nothing_but_unfolds_white(self):
+        # each selector is repainted with unfold's own weight and in unfold's own cascade layer, so it wins only
+        # over unfold's white by coming after it: a ticked checkbox (checked:bg-primary-600, CHECKBOX_CLASSES has
+        # bg-white too) and an open dialog.ui-modal (its dim layer) lost theirs to an unlayered :is() list
+        unfold = {}
+        for layer, selectors, body in self._rules(self._unfold_css()):
             if re.search(r"background-color:var\(--color-white\)(;|$)", body):
-                painted.update(s.strip() for s in selectors.split(","))
-        rule = re.search(r"html\[data-theme=retro\] :is\(([^{]*)\)\{", self.CSS.read_text()).group(1)
-        for selector in re.split(r",(?![^(]*\))", rule):
-            with self.subTest(selector=selector):
-                self.assertIn(selector, painted)
+                for selector in selectors:
+                    unfold.setdefault(selector, layer)
+        repainted = self._repainted()
+        self.assertTrue(repainted)
+        for name, selectors in repainted.items():
+            for selector, layer in selectors.items():
+                with self.subTest(theme=name, selector=selector):
+                    self.assertNotIn(":is(", selector)  # :is() takes its heaviest member's weight
+                    self.assertIn(selector, unfold)  # unfold renamed it: it is no longer repainted
+                    self.assertEqual(layer, unfold[selector])
 
 
 class AnnouncementContentTests(TestCase):
