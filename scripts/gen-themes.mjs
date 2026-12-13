@@ -101,7 +101,7 @@ const readableOn = (color, against) => {
   return c;
 };
 // primary-600..950: white text on them (unfold's primary buttons), and, on a light theme, they
-// as text on the theme's card surface (links, the active tab): both hold MIN_CONTRAST. Each
+// as text on the theme's own surface, base-100 (daisyUI's components, --wn-surface): both hold MIN_CONTRAST. Each
 // weight stays at least 0.04 darker than the one before, so hover (700) still shows.
 const readablePrimary = (scale, surface) => {
   let previous = null;
@@ -140,27 +140,6 @@ const FONT = {
   "important-dark": "var(--color-base-100)",
 };
 
-// unfold's own rules that paint a surface with an opaque var(--color-white) background outside
-// dark mode (unfold/static/unfold/css/styles.css), by the cascade layer unfold puts them in: each
-// is repainted in that same layer, so it wins only over unfold's own rule, by coming after it
-// (tests_regressions checks each selector is still there, in that layer)
-const UNFOLD_WHITE_SURFACES = {
-  utilities: [
-    ".bg-white",
-    ".hover\\:bg-white:hover",
-    ".\\[\\&\\>\\.active\\]\\:bg-white>.active",
-    ".\\[\\&\\>\\.active\\]\\:hover\\:bg-white>.active:hover",
-  ],
-  unlayered: [
-    "dialog",
-    ".calendarbox",
-    ".clockbox",
-    ".select2.select2-container",
-    ".select2-container.select2-container--open .select2-dropdown",
-    "div.djangoql-completion",
-  ],
-};
-
 const decl = (vars) =>
   Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
@@ -197,7 +176,7 @@ for (const name of names) {
     const unfoldVars = {};
     const primary = {};
     for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) primary[w] = mix(theme["--color-primary"], pct, other);
-    // a light theme's cards are drawn on its base-100 (see --wn-surface below), not on white
+    // a light theme's own surface: base-100 (daisyUI's components, --wn-surface below)
     const surface = scheme === "light" ? theme["--color-base-100"] : null;
     for (const [w, c] of Object.entries(readablePrimary(primary, surface))) unfoldVars[`--color-primary-${w}`] = c;
     const steps = scheme === "dark" ? BASE_STEPS_DARK : BASE_STEPS_LIGHT;
@@ -207,7 +186,7 @@ for (const name of names) {
         : mix(theme["--color-base-content"], step, theme["--color-base-100"]);
     }
     // base-600 is unfold's ordinary text on a light theme (font-default-light): readable on the
-    // card surface; the darker weights stay at least as dark as it
+    // theme's own surface; the darker weights stay at least as dark as it
     if (surface) {
       let previous = unfoldVars["--color-base-600"] = readableOn(unfoldVars["--color-base-600"], [surface]);
       for (const w of [700, 800, 900, 950]) {
@@ -217,29 +196,12 @@ for (const name of names) {
       }
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
-    // --wn-surface: what a card is drawn on in this theme, for pages of the projects that draw
-    // their own cards (var(--wn-surface, var(--color-white))).
+    // --wn-surface: the theme's own surface (base-100), for pages of the projects that draw their
+    // own cards (var(--wn-surface, var(--color-white))). unfold's own cards stay bg-white: a rule
+    // here cannot repaint them by order, since unfold's skeleton.html loads UNFOLD["STYLES"]
+    // before unfold's own CSS.
     if (scheme === "light") unfoldVars["--wn-surface"] = theme["--color-base-100"];
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
-    // unfold's cards, fields, active tabs, dialogs and main area are bg-white: on a light theme
-    // they take the theme's own surface, as the sidebar and the page already do, instead of
-    // staying pure white on a cream or pastel admin. Only those backgrounds, and only where
-    // they would be white: --color-white is also the colour of text-white (white text on the
-    // primary buttons), so it is not touched; a background not listed here stays white, as
-    // before. The rule must not outrank anything that paints over bg-white (a ticked checkbox's
-    // checked:bg-primary-600, an open dialog.ui-modal's dim layer): each selector keeps its own
-    // specificity (the theme scope in :where(), no :is() list, which takes its heaviest member),
-    // and it sits in the cascade layer of unfold's own rule, so it beats that rule only by
-    // coming after it. Dark themes keep all of it: unfold draws their surfaces with dark:bg-base-*;
-    // so does unfold's dark mode under a light theme (html.dark, set by its own theme switch on the
-    // login page while wnTheme stays), hence :not(.dark) in the scope.
-    if (scheme === "light") {
-      const scope = `:where(html[data-theme="${name}"]:not(.dark))`;
-      const rule = (list, indent) =>
-        `${indent}${list.map((s) => `${scope} ${s}`).join(`,\n${indent}`)} {\n${indent}  background-color: var(--wn-surface);\n${indent}}\n`;
-      css += `@layer utilities {\n${rule(UNFOLD_WHITE_SURFACES.utilities, "  ")}}\n`;
-      css += rule(UNFOLD_WHITE_SURFACES.unlayered, "");
-    }
   }
 }
 
