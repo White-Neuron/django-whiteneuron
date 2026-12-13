@@ -538,7 +538,7 @@ class ThemeColorRegressionTests(SimpleTestCase):
 
     def test_text_on_a_light_themes_surface_is_readable(self):
         # on the theme's own surface, base-100 (daisyUI's components, --wn-surface), links (text-primary-600) and
-        # ordinary text (font-default-light, base-600) must read too. retro gave 3.5 and 3.4
+        # ordinary text (font-default-light, base-600) must read too. retro gave about 2.2 and 3.4 in 0.4.1.2
         for name, scheme, colors in self._themes():
             if scheme != "light":
                 continue

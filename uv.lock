@@ -765,7 +765,7 @@ wheels = [
 
 [[package]]
 name = "django-whiteneuron"
-version = "0.4.1.2"
+version = "0.4.2.0"
 source = { editable = "." }
 dependencies = [
     { name = "channels" },
