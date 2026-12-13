@@ -473,14 +473,23 @@ class UiModalCssRegressionTests(TestCase):
 
 
 class ThemeColorRegressionTests(SimpleTestCase):
-    """daisyUI themes re-color Unfold (scripts/gen-themes.mjs). Unfold draws white text on bg-primary-600 (its
-    primary buttons) and its cards, fields and active tabs on bg-white, whatever the theme."""
+    """daisyUI themes re-color Unfold (scripts/gen-themes.mjs). Unfold draws text-white on bg-primary-600 (its
+    primary buttons) and its cards, fields and active tabs on bg-white, both var(--color-white), whatever the
+    theme."""
+
+    CSS = Path(__file__).resolve().parents[1] / "static" / "base" / "css" / "styles.css"
 
     @staticmethod
-    def _themes():
+    def _unfold_css():
+        import unfold
+
+        return (Path(unfold.__file__).parent / "static" / "unfold" / "css" / "styles.css").read_text()
+
+    @classmethod
+    def _themes(cls):
         from whiteneuron.base.themes import DAISYUI_THEMES
 
-        css = (Path(__file__).resolve().parents[1] / "static" / "base" / "css" / "styles.css").read_text()
+        css = cls.CSS.read_text()
         for name, scheme in DAISYUI_THEMES.items():
             if name in ("light", "dark"):  # these keep the project's UNFOLD["COLORS"]
                 continue
@@ -489,37 +498,82 @@ class ThemeColorRegressionTests(SimpleTestCase):
             yield name, scheme, dict(re.findall(r"(--[\w-]+):([^;]+)", block.group(1)))
 
     @staticmethod
-    def _contrast_with_white(color):
-        L, C, h = re.fullmatch(r"oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)", color.strip()).groups()
+    def _luminance(color):
         import math
 
-        L, C, h = float(L) / 100, float(C), math.radians(float(h))
-        a, b = C * math.cos(h), C * math.sin(h)
-        l_, m_, s_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, (
-            L - 0.0894841775 * a - 1.291485548 * b
-        ) ** 3
-        rgb = (
-            4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
-            -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
-            -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
-        )
+        color = color.strip()
+        if color.startswith("#"):
+            h = color[1:]
+            h = "".join(c * 2 for c in h) if len(h) == 3 else h
+            srgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+        else:
+            L, C, hue = re.fullmatch(r"oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)", color).groups()
+            L, C, hue = float(L) / 100, float(C), math.radians(float(hue))
+            a, b = C * math.cos(hue), C * math.sin(hue)
+            l_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+            m_ = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+            s_ = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+            rgb = (
+                4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+                -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+                -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+            )
         r, g, bl = (min(1, max(0, c)) for c in rgb)
-        return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * bl + 0.05)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+
+    @classmethod
+    def _contrast(cls, one, other):
+        hi, lo = sorted((cls._luminance(one), cls._luminance(other)), reverse=True)
+        return (hi + 0.05) / (lo + 0.05)
 
     def test_white_text_on_a_themes_primary_buttons_is_readable(self):
-        # retro, coffee, cupcake... gave about 2:1 before: their primary is light
+        # retro, coffee, cupcake... gave about 2:1 before: their primary is light. The text is what text-white
+        # draws in that theme: var(--color-white), the theme's own if it sets one, else Unfold's
+        unfold_white = re.search(r"--color-white:([^;}]+)", self._unfold_css()).group(1)
         for name, _, colors in self._themes():
+            text = colors.get("--color-white", unfold_white)
             for weight in (600, 700, 800, 900, 950):
                 with self.subTest(theme=name, weight=weight):
-                    self.assertGreaterEqual(self._contrast_with_white(colors[f"--color-primary-{weight}"]), 4.5)
+                    self.assertGreaterEqual(self._contrast(text, colors[f"--color-primary-{weight}"]), 4.5)
+
+    def test_darker_weights_stay_darker(self):
+        # darkened for white text, 600 must not end up as dark as 700 (hover = 700): each weight at least 0.04
+        # lighter than the next, down to black
+        for name, _, colors in self._themes():
+            lightness = [float(re.match(r"oklch\(([\d.]+)%", colors[f"--color-primary-{w}"]).group(1)) / 100
+                         for w in (600, 700, 800, 900, 950)]
+            for upper, lower in zip(lightness, lightness[1:]):
+                with self.subTest(theme=name, lightness=lightness):
+                    self.assertTrue(lower == 0 or upper - lower >= 0.04 - 0.0005)
 
     def test_unfolds_white_surfaces_take_a_light_themes_own_surface(self):
+        css = self.CSS.read_text()
         for name, scheme, colors in self._themes():
+            rule = re.search(r"html\[data-theme=%s\] :is\(([^{]*)\)\{background-color:var\(--wn-surface\)\}"
+                             % re.escape(name), css)
             with self.subTest(theme=name):
+                self.assertNotIn("--color-white", colors)  # text-white is white text on the primary buttons
                 if scheme == "light":
-                    self.assertIn("--color-white", colors)  # cards stayed pure white on a cream admin
-                else:
-                    self.assertNotIn("--color-white", colors)  # white is text there
+                    daisy = re.search(r"\[data-theme=%s\]\{([^}]*)\}" % re.escape(name), css).group(1)
+                    base_100 = re.search(r"--ui-color-base-100:([^;]+)", daisy).group(1)
+                    self.assertEqual(colors.get("--wn-surface"), base_100)  # cards stayed pure white on cream
+                    self.assertIsNotNone(rule)
+                else:  # dark:bg-base-* draws them; this rule would outrank it
+                    self.assertNotIn("--wn-surface", colors)
+                    self.assertIsNone(rule)
+
+    def test_the_surfaces_repainted_are_unfolds_own(self):
+        # gen-themes.mjs lists Unfold's white backgrounds by selector: one Unfold renames is no longer repainted
+        unfold = self._unfold_css()
+        painted = set()
+        for selectors, body in re.findall(r"([^{}]+)\{([^{}]*)\}", unfold):
+            if re.search(r"background-color:var\(--color-white\)(;|$)", body):
+                painted.update(s.strip() for s in selectors.split(","))
+        rule = re.search(r"html\[data-theme=retro\] :is\(([^{]*)\)\{", self.CSS.read_text()).group(1)
+        for selector in re.split(r",(?![^(]*\))", rule):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, painted)
 
 
 class AnnouncementContentTests(TestCase):

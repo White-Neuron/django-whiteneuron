@@ -186,7 +186,10 @@ html[data-theme="acid"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(98% 0 0);
+  --wn-surface: oklch(98% 0 0);
+}
+html[data-theme="acid"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="aqua"] {
@@ -311,7 +314,10 @@ html[data-theme="autumn"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(95.814% 0 0);
+  --wn-surface: oklch(95.814% 0 0);
+}
+html[data-theme="autumn"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="black"] {
@@ -436,7 +442,10 @@ html[data-theme="bumblebee"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="bumblebee"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="business"] {
@@ -561,7 +570,10 @@ html[data-theme="caramellatte"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(98% 0.016 73.684);
+  --wn-surface: oklch(98% 0.016 73.684);
+}
+html[data-theme="caramellatte"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="cmyk"] {
@@ -624,7 +636,10 @@ html[data-theme="cmyk"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="cmyk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="coffee"] {
@@ -749,7 +764,10 @@ html[data-theme="corporate"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="corporate"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="cupcake"] {
@@ -812,7 +830,10 @@ html[data-theme="cupcake"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(97.788% 0.004 56.375);
+  --wn-surface: oklch(97.788% 0.004 56.375);
+}
+html[data-theme="cupcake"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="cyberpunk"] {
@@ -875,7 +896,10 @@ html[data-theme="cyberpunk"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(94.51% 0.179 104.32);
+  --wn-surface: oklch(94.51% 0.179 104.32);
+}
+html[data-theme="cyberpunk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="dim"] {
@@ -1062,7 +1086,10 @@ html[data-theme="emerald"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="emerald"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="fantasy"] {
@@ -1125,7 +1152,10 @@ html[data-theme="fantasy"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="fantasy"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="forest"] {
@@ -1250,7 +1280,10 @@ html[data-theme="garden"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(92.951% 0.002 17.197);
+  --wn-surface: oklch(92.951% 0.002 17.197);
+}
+html[data-theme="garden"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="halloween"] {
@@ -1375,7 +1408,10 @@ html[data-theme="lemonade"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(98.71% 0.02 123.72);
+  --wn-surface: oklch(98.71% 0.02 123.72);
+}
+html[data-theme="lemonade"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="lofi"] {
@@ -1438,7 +1474,10 @@ html[data-theme="lofi"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="lofi"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="luxury"] {
@@ -1625,7 +1664,10 @@ html[data-theme="nord"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(95.127% 0.007 260.731);
+  --wn-surface: oklch(95.127% 0.007 260.731);
+}
+html[data-theme="nord"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="pastel"] {
@@ -1688,7 +1730,10 @@ html[data-theme="pastel"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="pastel"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="retro"] {
@@ -1751,7 +1796,10 @@ html[data-theme="retro"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(91.637% 0.034 90.515);
+  --wn-surface: oklch(91.637% 0.034 90.515);
+}
+html[data-theme="retro"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="silk"] {
@@ -1814,7 +1862,10 @@ html[data-theme="silk"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(97% 0.0035 67.78);
+  --wn-surface: oklch(97% 0.0035 67.78);
+}
+html[data-theme="silk"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="sunset"] {
@@ -2001,7 +2052,10 @@ html[data-theme="valentine"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(97% 0.014 343.198);
+  --wn-surface: oklch(97% 0.014 343.198);
+}
+html[data-theme="valentine"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="winter"] {
@@ -2064,7 +2118,10 @@ html[data-theme="winter"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="winter"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }
 
 [data-theme="wireframe"] {
@@ -2127,5 +2184,8 @@ html[data-theme="wireframe"] {
   --color-font-subtle-dark: var(--color-base-400);
   --color-font-default-dark: var(--color-base-300);
   --color-font-important-dark: var(--color-base-100);
-  --color-white: oklch(100% 0 0);
+  --wn-surface: oklch(100% 0 0);
+}
+html[data-theme="wireframe"] :is(.bg-white, .hover\:bg-white:hover, .\[\&\>\.active\]\:bg-white>.active, .\[\&\>\.active\]\:hover\:bg-white>.active:hover, dialog, .calendarbox, .clockbox, .select2.select2-container, .select2-container.select2-container--open .select2-dropdown, div.djangoql-completion) {
+  background-color: var(--wn-surface);
 }

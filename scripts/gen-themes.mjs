@@ -128,6 +128,21 @@ const FONT = {
   "important-dark": "var(--color-base-100)",
 };
 
+// unfold's own rules that paint a surface with an opaque var(--color-white) background outside
+// dark mode (unfold/static/unfold/css/styles.css; tests_regressions checks each is still there)
+const UNFOLD_WHITE_SURFACES = [
+  ".bg-white",
+  ".hover\\:bg-white:hover",
+  ".\\[\\&\\>\\.active\\]\\:bg-white>.active",
+  ".\\[\\&\\>\\.active\\]\\:hover\\:bg-white>.active:hover",
+  "dialog",
+  ".calendarbox",
+  ".clockbox",
+  ".select2.select2-container",
+  ".select2-container.select2-container--open .select2-dropdown",
+  "div.djangoql-completion",
+];
+
 const decl = (vars) =>
   Object.entries(vars)
     .map(([k, v]) => `  ${k}: ${v};`)
@@ -172,12 +187,19 @@ for (const name of names) {
         : mix(theme["--color-base-content"], step, theme["--color-base-100"]);
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
-    // unfold's cards, fields, active tabs and main area are bg-white (var(--color-white)): on a
-    // light theme they take the theme's own surface, as the sidebar and the page already do,
-    // instead of staying pure white on a cream or pastel admin. Dark themes keep white: unfold
-    // draws their surfaces with dark:bg-base-*, and white there is text.
-    if (scheme === "light") unfoldVars["--color-white"] = theme["--color-base-100"];
+    // --wn-surface: what a card is drawn on in this theme, for pages of the projects that draw
+    // their own cards (var(--wn-surface, var(--color-white))).
+    if (scheme === "light") unfoldVars["--wn-surface"] = theme["--color-base-100"];
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
+    // unfold's cards, fields, active tabs, dialogs and main area are bg-white: on a light theme
+    // they take the theme's own surface, as the sidebar and the page already do, instead of
+    // staying pure white on a cream or pastel admin. Only those backgrounds: --color-white is
+    // also the colour of text-white (white text on the primary buttons), so it is not touched,
+    // and a background not listed here stays white, as before. Dark themes keep all of it:
+    // unfold draws their surfaces with dark:bg-base-*, which this rule would outrank.
+    if (scheme === "light") {
+      css += `html[data-theme="${name}"] :is(${UNFOLD_WHITE_SURFACES.join(", ")}) {\n  background-color: var(--wn-surface);\n}\n`;
+    }
   }
 }
 

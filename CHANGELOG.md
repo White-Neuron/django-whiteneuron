@@ -13,8 +13,9 @@
 
 **Fix: daisyUI themes keep Unfold readable**
 - **Fixed**: white text on a theme's primary buttons was hard to read (about 2:1 on retro, coffee, cupcake and other themes with a light primary): Unfold draws its buttons as `text-white` on `bg-primary-600`. `scripts/gen-themes.mjs` now darkens a theme's `primary-600` to `primary-950` (same hue and chroma) until white on it reaches 4.5:1 (WCAG AA), each step darker than the one before. `light` and `dark` keep the project's `UNFOLD["COLORS"]` as before.
-- **Fixed**: on a light theme, Unfold's cards, fields, active tabs and main area stayed pure white on a cream or pastel admin: they are `bg-white`. A light theme now sets `--color-white` to its own `base-100`; dark themes keep white (it is text there).
-- **Tests**: every derived theme's `primary-600`–`950` holds 4.5:1 with white; light themes set `--color-white`, dark ones do not.
+- **Fixed**: on a light theme, Unfold's cards, fields, active tabs, dialogs and main area stayed pure white on a cream or pastel admin: they are `bg-white`. On a light theme those backgrounds (Unfold's rules that paint a surface with `var(--color-white)`, listed in `gen-themes.mjs`) now take the theme's own `base-100`. `--color-white` itself is not changed, since it is also the colour of `text-white`: the text on primary buttons stays white. Dark themes keep Unfold's own surfaces (`dark:bg-base-*`).
+- **Added**: `--wn-surface` on every light theme (its `base-100`), for projects that draw their own cards: `background: var(--wn-surface, var(--color-white))`.
+- **Tests**: on every derived theme, `primary-600`–`950` hold 4.5:1 with the colour `text-white` actually draws there, and each weight is at least 0.04 lighter than the next; a light theme's `--wn-surface` equals its `base-100` and has the surface rule, a dark theme has neither; each selector the rule repaints still paints a white background in Unfold's CSS.
 - **Upgrade**: `collectstatic` (`base/css/styles.css`). No migrations or settings.
 
 ### v0.4.1.2 (2026-10-30) — latest
