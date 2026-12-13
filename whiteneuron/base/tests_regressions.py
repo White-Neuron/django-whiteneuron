@@ -537,6 +537,21 @@ class ThemeColorRegressionTests(SimpleTestCase):
                 with self.subTest(theme=name, weight=weight):
                     self.assertGreaterEqual(self._contrast(text, colors[f"--color-primary-{weight}"]), 4.5)
 
+    def test_text_on_a_light_themes_cards_is_readable(self):
+        # cards take the theme's base-100 (--wn-surface) instead of white: links and the active tab (text-primary-600)
+        # and ordinary text (font-default-light, base-600) must still read on it. retro gave 3.5 and 3.4
+        for name, scheme, colors in self._themes():
+            if scheme != "light":
+                continue
+            surface = colors["--wn-surface"]
+            for token in ("--color-primary-600", "--color-base-600"):
+                with self.subTest(theme=name, token=token):
+                    self.assertGreaterEqual(self._contrast(colors[token], surface), 4.5)
+            lightness = [float(re.match(r"oklch\(([\d.]+)%", colors[f"--color-base-{w}"]).group(1))
+                         for w in (600, 700, 800, 900, 950)]
+            with self.subTest(theme=name, base=lightness):
+                self.assertEqual(lightness, sorted(lightness, reverse=True))  # important text stays darker
+
     def test_darker_weights_stay_darker(self):
         # darkened for white text, 600 must not end up as dark as 700 (hover = 700): each weight at least 0.04
         # lighter than the next, down to black

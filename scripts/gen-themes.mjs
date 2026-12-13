@@ -81,20 +81,32 @@ const toLinearSrgb = ([L, a, b]) => {
     -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ].map((c) => Math.min(1, Math.max(0, c)));
 };
-const contrastWithWhite = (color) => {
+const luminance = (color) => {
   const [r, g, b] = toLinearSrgb(parse(color));
-  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (one, other) => {
+  const [hi, lo] = [luminance(one), luminance(other)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
 };
 const darker = (color, step = 0.005) => {
   const [L, a, b] = parse(color);
   return format([Math.max(0, L - step), a, b]);
 };
 const lightness = (color) => parse(color)[0];
-const readableUnderWhite = (scale) => {
+// Darken until the colour holds MIN_CONTRAST against every colour in `against`.
+const readableOn = (color, against) => {
+  let c = color;
+  while (against.some((o) => contrast(c, o) < MIN_CONTRAST) && lightness(c) > 0) c = darker(c);
+  return c;
+};
+// primary-600..950: white text on them (unfold's primary buttons), and, on a light theme, they
+// as text on the theme's card surface (links, the active tab): both hold MIN_CONTRAST. Each
+// weight stays at least 0.04 darker than the one before, so hover (700) still shows.
+const readablePrimary = (scale, surface) => {
   let previous = null;
   for (const w of [600, 700, 800, 900, 950]) {
-    let c = scale[w];
-    while (contrastWithWhite(c) < MIN_CONTRAST && lightness(c) > 0) c = darker(c);
+    let c = readableOn(scale[w], surface ? [WHITE, surface] : [WHITE]);
     while (previous !== null && lightness(c) > lightness(previous) - 0.04 && lightness(c) > 0) c = darker(c);
     scale[w] = previous = c;
   }
@@ -185,12 +197,24 @@ for (const name of names) {
     const unfoldVars = {};
     const primary = {};
     for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) primary[w] = mix(theme["--color-primary"], pct, other);
-    for (const [w, c] of Object.entries(readableUnderWhite(primary))) unfoldVars[`--color-primary-${w}`] = c;
+    // a light theme's cards are drawn on its base-100 (see --wn-surface below), not on white
+    const surface = scheme === "light" ? theme["--color-base-100"] : null;
+    for (const [w, c] of Object.entries(readablePrimary(primary, surface))) unfoldVars[`--color-primary-${w}`] = c;
     const steps = scheme === "dark" ? BASE_STEPS_DARK : BASE_STEPS_LIGHT;
     for (const [w, step] of Object.entries(steps)) {
       unfoldVars[`--color-base-${w}`] = typeof step === "string"
         ? theme[step]
         : mix(theme["--color-base-content"], step, theme["--color-base-100"]);
+    }
+    // base-600 is unfold's ordinary text on a light theme (font-default-light): readable on the
+    // card surface; the darker weights stay at least as dark as it
+    if (surface) {
+      let previous = unfoldVars["--color-base-600"] = readableOn(unfoldVars["--color-base-600"], [surface]);
+      for (const w of [700, 800, 900, 950]) {
+        let c = unfoldVars[`--color-base-${w}`];
+        while (lightness(c) > lightness(previous) && lightness(c) > 0) c = darker(c);
+        unfoldVars[`--color-base-${w}`] = previous = c;
+      }
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
     // --wn-surface: what a card is drawn on in this theme, for pages of the projects that draw
