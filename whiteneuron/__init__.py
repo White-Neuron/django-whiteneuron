@@ -1,3 +1,3 @@
 # Keep in sync with pyproject.toml and CHANGELOG.md (checked by the test suite)
-__version__ = "0.4.1.2"
-__release_date__ = "2026-10-30"
+__version__ = "0.4.2.0"
+__release_date__ = "2026-12-14"

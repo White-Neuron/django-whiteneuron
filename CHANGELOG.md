@@ -1,24 +1,61 @@
 # Changelog
 
 ### Unreleased
-**Feature: JSON API for system status, user notifications and the announcement (release notes)**
-- **Added**: `whiteneuron.api_urls` — one include (`path("api/", include("whiteneuron.api_urls"))`) for the package's JSON endpoints; each group can be mounted alone. Not added to `whiteneuron.base.urls`, which projects mount under `/admin/`.
-- **Added**: `system/version/` (public: `NAME`, `VERSION`, `RELEASE_DATE`, `BUILD_ID`), `system/health/` (liveness), `system/ready/` (database / cache / optional celery checks with latency, `503` on failure), `system/info/` (package and runtime versions, uptime, pending migrations; superuser or `SYSTEM_API_TOKEN`). Same exposure rules as the About page: no host, OS, IP, paths or connection settings; runtime versions and check error messages are never public.
-- **Added**: `notifications/` — the logged-in user's notifications: list (pagination, `unread`, `flag`), unread count, detail (`changed_data` parsed into an object), mark read / unread / all read; `content` is sanitized HTML and `obj_link` is `null` unless it stays on this site, as in the admin. Scoped to `request.user` (`404` for others), `401` when anonymous, CSRF on `POST`; clears the cached sidebar badge.
-- **Added**: `announcement/` — the `ANNOUNCEMENT_CALLBACK` announcement with its rendered `ANNOUNCEMENT_CONTENT_HTML_FILE` and `is_seen`; `announcement/seen/` records it per user and version (new model `AnnouncementReceipt`), so "what's new" shows once per release on every device.
-- **Changed**: `RateLimitMiddleware` does not rate-limit `system/health/` and `system/ready/` (blocked IPs and user agents are still refused); public `ready/` calls reuse the process's last check results for 2 seconds, and the celery check makes one attempt with no retry sleep; `UserActivityMiddleware` does not log the system endpoints or `notifications/unread-count/`. Both match by URL name (`reverse()`, cached per URLconf), so they hold wherever the URLs are mounted.
-- **Settings**: `SYSTEM_API_TOKEN` (optional), `SYSTEM_API_READY_CHECKS` (default `database,cache`); with `DEBUG=False`, `SECURE_REDIRECT_EXEMPT` lets `api/system/health|ready/` answer over plain HTTP.
-- **Tests**: 25 API tests (`base/tests_api.py`): public fields, `503` and hidden errors, readiness memo, per-call cache-check keys, superuser / token access (staff denied), probe exemptions and blacklist, notification ownership / filters / paging / CSRF / badge cache / sanitized content and links, announcement seen per version (including versions over 100 characters).
-- **Upgrade**: `migrate` (`notification.0014_announcement_receipt`), then add `path("api/", include("whiteneuron.api_urls"))` to the project URLconf.
 
-**Fix: daisyUI themes keep Unfold readable**
-- **Fixed**: white text on a theme's primary buttons was hard to read (about 2:1 on retro, coffee, cupcake and other themes with a light primary): Unfold draws its buttons as `text-white` on `bg-primary-600`. `scripts/gen-themes.mjs` now darkens a theme's `primary-600` to `primary-950` (same hue and chroma) until white on it reaches 4.5:1 (WCAG AA), each step darker than the one before. `light` and `dark` keep the project's `UNFOLD["COLORS"]` as before.
-- **Fixed**: on a light theme, `primary-600` also reads as text on the theme's own surface, `base-100` (daisyUI's components; links: retro 3.5:1 before), and Unfold's ordinary text `base-600` (`font-default-light`) reaches 4.5:1 on it (retro, nord, valentine, silk, caramellatte and emerald were under it); the darker weights stay at least as dark. Secondary text (`font-subtle-light`, `base-500`) is unchanged: under 4.5:1 on several light themes, on white as on `base-100`.
-- **Added**: `--wn-surface` on every light theme (its `base-100`), for projects that draw their own cards: `background: var(--wn-surface, var(--color-white))`. Unfold's own cards, fields and tabs stay white (`bg-white`): `base/css/styles.css` loads before Unfold's CSS, so it cannot repaint them by order.
-- **Tests**: on every derived theme, `primary-600`–`950` hold 4.5:1 with the colour `text-white` actually draws there (no theme sets `--color-white`), and each weight is at least 0.04 lighter than the next; on a light theme `primary-600` and `base-600` hold 4.5:1 on `--wn-surface` and `base-600`–`950` do not get lighter; a light theme's `--wn-surface` equals its `base-100`, a dark theme has none.
-- **Upgrade**: `collectstatic` (`base/css/styles.css`). No migrations or settings.
+### v0.4.2.0 (2026-12-14) — latest
+**Feature release: JSON API, roles declared in code with a Members and roles page, feedback workflow, background-job heartbeats, sealed actions, notifications that follow their config; daisyUI primary buttons and text readable on every theme; many admin fixes**
 
-### v0.4.1.2 (2026-10-30) — latest
+**Upgrade notes**
+- **Migrations** (run `migrate`; all additive, they work with the code of 0.4.1.2): `base.0029`, `feedbacks.0007`, `file_management.0009` (`created_by`/`updated_by` become `SET_NULL`, no data change), `base.0030` (permission `base.manage_members`), `feedbacks.0008` (`status`, with a `db_default`; rows with `is_resolved=True` become `resolved`), `monitoring.0002_heartbeat`, `notification.0014_announcement_receipt`, `notification.0015_created_at_default`.
+- **The project's `.env` is now loaded** (it never was: `load_dotenv()` searched from inside site-packages). A `.env` in the working directory or a parent now sets `DEBUG`, `SECRET_KEY`, `RATE_LIMIT_*`… Projects started from elsewhere, or with the file elsewhere, set `WN_ENV_FILE`. Check what your `.env` holds before upgrading a server (#65).
+- **Rate limits** default to 300 requests/min per IP and 600 per user (were 60/60); `RATE_LIMIT_EXEMPT_STAFF` (default `True`) lets an active staff session past the IP limit (#74).
+- **`AdminDialogRedirectMiddleware` is in the default `MIDDLEWARE`** (#71). Projects that set their own `MIDDLEWARE` add `whiteneuron.base.middleware.AdminDialogRedirectMiddleware` to get it.
+- **Vietnamese dates are day-first** on input and shown as `d/m/Y` (`FORMAT_MODULE_PATH = ["whiteneuron.formats"]`, #63). Projects that set their own `FORMAT_MODULE_PATH` add `"whiteneuron.formats"`.
+- **Roles**: with `WN_ROLES` declared, every `migrate` puts the declared roles' groups and permissions back (`post_migrate`); groups made by hand are left alone. `WN_ROLES = []` by default: nothing happens (#105).
+- **Notifications** now go to the recipients "Notifications config" names for that model and event; with no row there, to every active superuser as before (#102).
+- **JSON API**: add `path("api/v1/", include("whiteneuron.api_urls"))` to the project URLconf to use it (projects already on `api/` need no change) (#31, #89).
+- **New settings** (all optional, off or unchanged by default): `SYSTEM_API_TOKEN`, `SYSTEM_API_READY_CHECKS`, `WN_UNTRACKED_URL_NAMES`, `RATE_LIMIT_EXEMPT_STAFF`, `WN_ENV_FILE`, `WN_ENVIRONMENT_LABEL`, `WN_NOTIFICATIONS_WEBSOCKET`, `WN_NOTIFICATIONS_POLL_SECONDS`, `WN_NAME_ORDER` (default `family_first`, the order `full_name` has always used), `WN_ROLES`, `WN_HEARTBEATS`, `WN_ACTION_SEAL_MAX_AGE`, `WN_UPLOAD_MAX_MB`, `CHANNEL_REDIS_URL` (a Redis of its own for the channel layer, #66), `WN_HOME_URL` and `WN_SUPPORT_URL` (the error pages' "Back to home" and "Contact support", #96). `LANGUAGE_COOKIE_AGE` is now one year (the language cookie lasted the browser session).
+- `collectstatic` (CSS and JS changed). Docker base images `v0.4.2.0` are published by the release workflow.
+
+**Added**
+- JSON API (`whiteneuron.api_urls`): `system/version|health|ready|info`, the user's `notifications/` (list, unread count, detail, mark read), `announcement/` with per-user receipts; every error is `{"detail": …}`; lists have `next`/`previous`; versioning rule in the README (#31, #88, #89).
+- Roles declared in code (`whiteneuron.base.roles.Role`, `WN_ROLES`), synced after every `migrate`; `init_groupuser` uses the five default roles (#105).
+- "Members and roles" page (`admin/members/`) for superusers and holders of `base.manage_members`, with the limits checked on the server: a manager cannot give or take a role above their own permissions (#106, #107).
+- Feedback workflow: `status` (open / in progress / resolved / rejected), In progress / Reject / Reopen on the detail page with a note sent to the person who wrote the feedback, one service for single and bulk changes, a badge for open feedback (#103).
+- Heartbeats of background jobs: `whiteneuron.monitoring.beat()`, status on the monitoring page, a warning on the home page for a job that stopped (`WN_HEARTBEATS`) (#101).
+- Sealed detail actions (`whiteneuron.base.sealed.sealed`): an action applies to the version of the record the user saw; a public action URL hook; file size checked in the browser before upload (`upload_max_mb`, `WN_UPLOAD_MAX_MB`) (#104).
+- Delete actions confirm what they do: soft delete says the records go to the trash; "Hard delete selected records" asks for `DELETE` typed and shows the cascade (#70, #72).
+- Users: "Deactivate selected users" action; delete is superuser-only (#62).
+- Default `environment_callback` (Development / Production / `WN_ENVIRONMENT_LABEL`) and a short default announcement (site name + version) (#71, #75).
+- System check `whiteneuron.W002` for names in `WN_UNTRACKED_URL_NAMES` that do not resolve (#78, #79).
+- The unread badge refreshes without a reload when there is no WebSocket (`WN_NOTIFICATIONS_POLL_SECONDS`, default 60) (#85).
+
+**Changed**
+- Notifications follow "Notifications config" (#102); one timestamp for every copy of an event (#108, #109).
+- Notification inbox: open to every signed-in user (own rows only); the badge counts every unread notification, "Mark all as read", delete own (#83, #84); rows read as one line, unread bold (#99).
+- Polling endpoints (monitoring API, announcement, admin autocomplete) are not logged as user activity (#73); they still count toward the per-user limit, only `system/health|ready` are exempt (#74).
+- The notification WebSocket opens only when the project serves it (`WN_NOTIFICATIONS_WEBSOCKET`, on when `ASGI_APPLICATION` is set) (#64).
+- Name order is a site setting (`WN_NAME_ORDER`), not the viewer's language (#92, #97).
+- History is a page action instead of a floating button (#98).
+
+**Fixed**
+- daisyUI themes keep Unfold readable: white text on a theme's primary buttons reaches 4.5:1 (it was 2.1–3.5:1 on cupcake, retro, coffee…; `primary-600`–`950` darkened, same hue, each weight at least 0.04 L darker than the one before); on a derived light theme, links (`primary-600`, retro about 2:1 before) and Unfold's ordinary text (`base-600`) also reach 4.5:1 on the theme's own surface `base-100`. Secondary text (`base-500`) is unchanged. `--wn-surface` (a derived light theme's `base-100`; `light` itself has none, so keep the fallback: `var(--wn-surface, var(--color-white))`) for projects that draw their own cards. Unfold's own cards, fields and tabs stay white: repainting them is #115 (#114).
+- Deleting a user no longer deletes the records they created or last edited (#62).
+- Vietnamese dates typed `05/11/2026` are 5 November, not 11 May (#63).
+- Channels get the whole Redis URL (password, DB, no port) (#66).
+- Templates and static files were each found twice; the project's `.env` was never read (#65).
+- Unfold dialogs that answered with a redirect stayed open and empty (#71).
+- The loading overlay no longer sticks on `<form method="dialog">` and hides itself after 30 s (#98).
+- Error pages: translated, the project's name, light or dark, no dead links; a CSRF failure page (#96).
+- KPI cards: no "0.00 %" without a previous period, no green "+0" (#86, #87); a wrong password shows one error box (#86).
+- Home page and change forms fit a 390 px screen (#100).
+- The Alpine Docker base image builds again: the upgraded base image holds uid 100 / gid 101 with busybox's unused `klogd` user and group, which are now removed (if they own no files) so `appuser` keeps 100:101 (#117).
+- User screens: `AnonymousUser` hidden, Save above Delete on phones (#92).
+
+**Security**
+- Locked dependencies updated: certifi, pillow 13.0.0, twisted 26.10.0, autobahn, soupsieve, black, filelock, virtualenv; lower bounds `pillow>=13.0.0`, `twisted[tls]>=26.10.0` (#111).
+
+### v0.4.1.2 (2026-10-30)
 **Patch release: admin reads properly in Vietnamese (login password label, KPI comparisons, dated 28-day chart, Markdown editor)**
 - **Fixed**: the login page's password field read "Password" in every language: `LoginForm` redefined it without a label. It now has `label=_("Password")` and `strip=False`, like `AuthenticationForm`'s own field.
 - **Security**: a failed sign-in no longer writes the password typed back into the page's HTML (`render_value=True` removed from `LoginForm`'s password widget). The field has `autocomplete="current-password"`.
