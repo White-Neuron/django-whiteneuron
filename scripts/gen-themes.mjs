@@ -65,6 +65,54 @@ const mix = (color, pct, other) => {
   return format(x.map((c, i) => c * t + y[i] * (1 - t)));
 };
 
+// Contrast with white text (WCAG 2): unfold draws its primary buttons, the sidebar's active
+// badge and other marks as text-white on bg-primary-600, whatever the theme. A theme whose
+// primary is light (retro, coffee, lemonade...) gave about 2:1 there. From 600 on, a step is
+// made darker (lower L, same hue and chroma) until white on it reaches MIN_CONTRAST, and each
+// step stays darker than the one before.
+const MIN_CONTRAST = 4.5;
+const toLinearSrgb = ([L, a, b]) => {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ].map((c) => Math.min(1, Math.max(0, c)));
+};
+const luminance = (color) => {
+  const [r, g, b] = toLinearSrgb(parse(color));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (one, other) => {
+  const [hi, lo] = [luminance(one), luminance(other)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const darker = (color, step = 0.005) => {
+  const [L, a, b] = parse(color);
+  return format([Math.max(0, L - step), a, b]);
+};
+const lightness = (color) => parse(color)[0];
+// Darken until the colour holds MIN_CONTRAST against every colour in `against`.
+const readableOn = (color, against) => {
+  let c = color;
+  while (against.some((o) => contrast(c, o) < MIN_CONTRAST) && lightness(c) > 0) c = darker(c);
+  return c;
+};
+// primary-600..950: white text on them (unfold's primary buttons), and, on a light theme, they
+// as text on the theme's own surface, base-100 (daisyUI's components, --wn-surface): both hold MIN_CONTRAST. Each
+// weight stays at least 0.04 darker than the one before, so hover (700) still shows.
+const readablePrimary = (scale, surface) => {
+  let previous = null;
+  for (const w of [600, 700, 800, 900, 950]) {
+    let c = readableOn(scale[w], surface ? [WHITE, surface] : [WHITE]);
+    while (previous !== null && lightness(c) > lightness(previous) - 0.04 && lightness(c) > 0) c = darker(c);
+    scale[w] = previous = c;
+  }
+  return scale;
+};
+
 // Weight -> [percentage of primary, mixed with]. 500 is the theme primary itself.
 const PRIMARY_STEPS = {
   50: [8, WHITE], 100: [16, WHITE], 200: [32, WHITE], 300: [52, WHITE], 400: [76, WHITE],
@@ -126,16 +174,33 @@ for (const name of names) {
   // 2) unfold tokens. html[...] (0,1,1) beats unfold's inline ":root" (0,1,0).
   if (!KEEP_UNFOLD_COLORS.has(name)) {
     const unfoldVars = {};
-    for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) {
-      unfoldVars[`--color-primary-${w}`] = mix(theme["--color-primary"], pct, other);
-    }
+    const primary = {};
+    for (const [w, [pct, other]] of Object.entries(PRIMARY_STEPS)) primary[w] = mix(theme["--color-primary"], pct, other);
+    // a light theme's own surface: base-100 (daisyUI's components, --wn-surface below)
+    const surface = scheme === "light" ? theme["--color-base-100"] : null;
+    for (const [w, c] of Object.entries(readablePrimary(primary, surface))) unfoldVars[`--color-primary-${w}`] = c;
     const steps = scheme === "dark" ? BASE_STEPS_DARK : BASE_STEPS_LIGHT;
     for (const [w, step] of Object.entries(steps)) {
       unfoldVars[`--color-base-${w}`] = typeof step === "string"
         ? theme[step]
         : mix(theme["--color-base-content"], step, theme["--color-base-100"]);
     }
+    // base-600 is unfold's ordinary text on a light theme (font-default-light): readable on the
+    // theme's own surface; the darker weights stay at least as dark as it
+    if (surface) {
+      let previous = unfoldVars["--color-base-600"] = readableOn(unfoldVars["--color-base-600"], [surface]);
+      for (const w of [700, 800, 900, 950]) {
+        let c = unfoldVars[`--color-base-${w}`];
+        while (lightness(c) > lightness(previous) && lightness(c) > 0) c = darker(c);
+        unfoldVars[`--color-base-${w}`] = previous = c;
+      }
+    }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
+    // --wn-surface: the theme's own surface (base-100), for pages of the projects that draw their
+    // own cards (var(--wn-surface, var(--color-white))). unfold's own cards stay bg-white: a rule
+    // here cannot repaint them by order, since unfold's skeleton.html loads UNFOLD["STYLES"]
+    // before unfold's own CSS.
+    if (scheme === "light") unfoldVars["--wn-surface"] = theme["--color-base-100"];
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
   }
 }

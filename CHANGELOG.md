@@ -11,6 +11,13 @@
 - **Tests**: 25 API tests (`base/tests_api.py`): public fields, `503` and hidden errors, readiness memo, per-call cache-check keys, superuser / token access (staff denied), probe exemptions and blacklist, notification ownership / filters / paging / CSRF / badge cache / sanitized content and links, announcement seen per version (including versions over 100 characters).
 - **Upgrade**: `migrate` (`notification.0014_announcement_receipt`), then add `path("api/", include("whiteneuron.api_urls"))` to the project URLconf.
 
+**Fix: daisyUI themes keep Unfold readable**
+- **Fixed**: white text on a theme's primary buttons was hard to read (about 2:1 on retro, coffee, cupcake and other themes with a light primary): Unfold draws its buttons as `text-white` on `bg-primary-600`. `scripts/gen-themes.mjs` now darkens a theme's `primary-600` to `primary-950` (same hue and chroma) until white on it reaches 4.5:1 (WCAG AA), each step darker than the one before. `light` and `dark` keep the project's `UNFOLD["COLORS"]` as before.
+- **Fixed**: on a light theme, `primary-600` also reads as text on the theme's own surface, `base-100` (daisyUI's components; links: retro 3.5:1 before), and Unfold's ordinary text `base-600` (`font-default-light`) reaches 4.5:1 on it (retro, nord, valentine, silk, caramellatte and emerald were under it); the darker weights stay at least as dark. Secondary text (`font-subtle-light`, `base-500`) is unchanged: under 4.5:1 on several light themes, on white as on `base-100`.
+- **Added**: `--wn-surface` on every light theme (its `base-100`), for projects that draw their own cards: `background: var(--wn-surface, var(--color-white))`. Unfold's own cards, fields and tabs stay white (`bg-white`): `base/css/styles.css` loads before Unfold's CSS, so it cannot repaint them by order.
+- **Tests**: on every derived theme, `primary-600`–`950` hold 4.5:1 with the colour `text-white` actually draws there (no theme sets `--color-white`), and each weight is at least 0.04 lighter than the next; on a light theme `primary-600` and `base-600` hold 4.5:1 on `--wn-surface` and `base-600`–`950` do not get lighter; a light theme's `--wn-surface` equals its `base-100`, a dark theme has none.
+- **Upgrade**: `collectstatic` (`base/css/styles.css`). No migrations or settings.
+
 ### v0.4.1.2 (2026-10-30) — latest
 **Patch release: admin reads properly in Vietnamese (login password label, KPI comparisons, dated 28-day chart, Markdown editor)**
 - **Fixed**: the login page's password field read "Password" in every language: `LoginForm` redefined it without a label. It now has `label=_("Password")` and `strip=False`, like `AuthenticationForm`'s own field.
