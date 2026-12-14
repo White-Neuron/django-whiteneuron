@@ -196,10 +196,10 @@ for (const name of names) {
       }
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
-    // --wn-surface: the theme's own surface (base-100), for pages of the projects that draw their
-    // own cards (var(--wn-surface, var(--color-white))). unfold's own cards stay bg-white: a rule
-    // here cannot repaint them by order, since unfold's skeleton.html loads UNFOLD["STYLES"]
-    // before unfold's own CSS.
+    // --wn-surface: the theme's own surface (base-100). styles.css paints unfold's bg-white cards,
+    // fields, tabs and <dialog> with it (by specificity: unfold's skeleton.html loads UNFOLD["STYLES"]
+    // before unfold's own CSS, #115); projects that draw their own cards use
+    // var(--wn-surface, var(--color-white)).
     if (scheme === "light") unfoldVars["--wn-surface"] = theme["--color-base-100"];
     css += `html[data-theme="${name}"] {\n${decl(unfoldVars)}\n}\n`;
   }

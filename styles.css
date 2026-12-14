@@ -90,6 +90,58 @@ dialog.ui-modal::backdrop {
   backdrop-filter: none;
 }
 
+/*
+  Unfold's cards, fields and selected tabs are bg-white. On a derived light daisyUI theme they take the
+  theme's own surface, --wn-surface (base-100, from daisy-themes.css; unset on `light`, so nothing changes
+  there), instead of pure white on the theme's tinted page (#115).
+
+  Unfold's stylesheet is loaded after this one (unfold/layouts/skeleton.html), so a rule of the same layer
+  and specificity loses to its `.bg-white` (0,1,0). This rule is one step above, (0,2,0), and in the same
+  layer, never unlayered:
+  - variants that paint over bg-white on the same element are (0,2,0) too (`checked:bg-primary-600`,
+    `hover:bg-base-100`) and come later, so they keep winning; `!` utilities win anyway;
+  - responsive ones are (0,1,0) (`lg:bg-transparent`, `2xl:bg-transparent`): an element carrying one takes
+    the surface only below its smallest such breakpoint (Unfold's: sm 40rem … 2xl 96rem), where Unfold
+    itself paints it bg-white, and keeps Unfold's own colour from there up;
+  - Unfold's dark mode (html.dark, which a light theme normally switches off) is left out: its
+    `dark:bg-base-900` is (0,1,0).
+  The scope and the exclusions are in :where(), so they add nothing to the specificity.
+*/
+@layer utilities {
+  :where(html:not(.dark)) .bg-white.bg-white:where(:not([class^="sm:bg-"], [class*=" sm:bg-"], [class^="md:bg-"], [class*=" md:bg-"], [class^="lg:bg-"], [class*=" lg:bg-"], [class^="xl:bg-"], [class*=" xl:bg-"], [class^="2xl:bg-"], [class*=" 2xl:bg-"])) {
+    background-color: var(--wn-surface, var(--color-white));
+  }
+  @media (width < 40rem) {
+    :where(html:not(.dark)) .bg-white.bg-white:where([class^="sm:bg-"], [class*=" sm:bg-"]) {
+      background-color: var(--wn-surface, var(--color-white));
+    }
+  }
+  @media (width < 48rem) {
+    :where(html:not(.dark)) .bg-white.bg-white:where([class^="md:bg-"], [class*=" md:bg-"]):where(:not([class^="sm:bg-"], [class*=" sm:bg-"])) {
+      background-color: var(--wn-surface, var(--color-white));
+    }
+  }
+  @media (width < 64rem) {
+    :where(html:not(.dark)) .bg-white.bg-white:where([class^="lg:bg-"], [class*=" lg:bg-"]):where(:not([class^="sm:bg-"], [class*=" sm:bg-"], [class^="md:bg-"], [class*=" md:bg-"])) {
+      background-color: var(--wn-surface, var(--color-white));
+    }
+  }
+  @media (width < 80rem) {
+    :where(html:not(.dark)) .bg-white.bg-white:where([class^="xl:bg-"], [class*=" xl:bg-"]):where(:not([class^="sm:bg-"], [class*=" sm:bg-"], [class^="md:bg-"], [class*=" md:bg-"], [class^="lg:bg-"], [class*=" lg:bg-"])) {
+      background-color: var(--wn-surface, var(--color-white));
+    }
+  }
+  @media (width < 96rem) {
+    :where(html:not(.dark)) .bg-white.bg-white:where([class^="2xl:bg-"], [class*=" 2xl:bg-"]):where(:not([class^="sm:bg-"], [class*=" sm:bg-"], [class^="md:bg-"], [class*=" md:bg-"], [class^="lg:bg-"], [class*=" lg:bg-"], [class^="xl:bg-"], [class*=" xl:bg-"])) {
+      background-color: var(--wn-surface, var(--color-white));
+    }
+  }
+}
+/* Unfold's <dialog> card is unlayered `dialog` (0,0,1); daisyUI's full-screen .ui-modal keeps its own rules */
+:where(html:not(.dark)) dialog:not(.ui-modal) {
+  background-color: var(--wn-surface, var(--color-white));
+}
+
 /* Theme picker option: previews a theme using its own colors */
 @layer components {
   .wn-theme-option {
