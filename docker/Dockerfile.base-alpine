@@ -47,7 +47,11 @@ RUN --mount=type=bind,target=/tmp/src,rw \
       g="$(getent group 101 | cut -d: -f1)"; [ -z "$g" ] || delgroup "$g"; \
     fi && \
     addgroup -S -g 101 appuser && \
-    adduser -S -u 100 -G appuser -h /app appuser
+    adduser -S -u 100 -G appuser -h /app appuser && \
+    # fail the build, not the projects' volumes later, if appuser is not exactly 100:101
+    # (other ids, or a second entry at 100 / 101 that resolves first)
+    case "$(id appuser)" in "uid=100(appuser) gid=101(appuser)"*) ;; \
+      *) echo "id appuser: '$(id appuser)', expected uid=100(appuser) gid=101(appuser)" >&2; exit 1 ;; esac
 
 # numeric, so runAsNonRoot can verify it (same ids as earlier releases: volumes stay writable)
 USER 100:101
