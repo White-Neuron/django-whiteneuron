@@ -594,11 +594,25 @@ def _css_rules(css):
                     tuple(s.split()[1] for s in stack[:-1] if s.startswith("@layer ")),
                     tuple(s[len("@media"):].strip() for s in stack[:-1] if s.startswith("@media")),
                 ))
-            stack and stack.pop()
+            if stack:
+                stack.pop()
             start = i + 1
         elif ch == ";" and stack and stack[-1].startswith("@") and css[start:i].lstrip().startswith("@"):
             start = i + 1  # a statement such as @layer a, b; or @import
     return rules
+
+
+def _split_selectors(rules):
+    """The same rules, one per selector of a selector list (commas inside parentheses do not split)."""
+    out = []
+    for selector, body, layers, media in rules:
+        depth, start = 0, 0
+        for i, ch in enumerate(selector + ","):
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if ch == "," and depth == 0:
+                out.append((selector[start:i].strip(), body, layers, media))
+                start = i + 1
+    return out
 
 
 def _specificity(selector):
@@ -633,9 +647,9 @@ class LightThemeSurfaceTests(SimpleTestCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        cls.ours = _css_rules(cls.CSS.read_text())
-        cls.unfold = _css_rules(ThemeColorRegressionTests._unfold_css())
-        cls.surface = [r for r in cls.ours if "var(--wn-surface" in r[1] and ".bg-white" in r[0]]
+        cls.ours = _split_selectors(_css_rules(cls.CSS.read_text()))
+        cls.unfold = _split_selectors(_css_rules(ThemeColorRegressionTests._unfold_css()))
+        cls.surface = [r for r in cls.ours if "var(--wn-surface" in r[1] and ".bg-white.bg-white" in r[0]]
 
     @staticmethod
     def _one(rules, selector):
@@ -645,9 +659,10 @@ class LightThemeSurfaceTests(SimpleTestCase):
 
     def test_unfold_loads_after_the_base_stylesheet(self):
         # why specificity, not order, has to decide: skeleton.html links UNFOLD["STYLES"] before its own CSS
-        import unfold
+        # the template Django really uses: a project or this package overriding it would change the order
+        from django.template.loader import get_template
 
-        skeleton = (Path(unfold.__file__).parent / "templates" / "unfold" / "layouts" / "skeleton.html").read_text()
+        skeleton = Path(get_template("unfold/layouts/skeleton.html").origin.name).read_text()
         self.assertLess(skeleton.index("{% for style in styles %}"), skeleton.index("unfold/css/styles.css"))
 
     def test_the_rules_beat_bg_white_and_nothing_painted_over_it(self):
@@ -677,20 +692,58 @@ class LightThemeSurfaceTests(SimpleTestCase):
             self.assertEqual(widths[name], {"(min-width:%s)" % width}, name)
         plain = [r for r in self.surface if not r[3]]
         self.assertEqual(len(plain), 1)
+        bare = lambda s: re.sub(r'["\\\\]', "", s)  # the minifier drops quotes it does not need, escapes ':'
         for name in self.BREAKPOINTS:
-            self.assertIn('[class*=" %s:bg-"]' % name, plain[0][0])  # left out of the plain rule
+            for token in ("[class^=%s:bg-]" % name, "[class*= %s:bg-]" % name):
+                self.assertIn(token, bare(plain[0][0]))  # left out of the plain rule, first token or after a space
         below = {r[3][-1]: r[0] for r in self.surface if r[3]}
         for name, width in self.BREAKPOINTS.items():
             with self.subTest(breakpoint=name):
-                selector = below["not all and (min-width:%s)" % width]
-                self.assertIn('[class*=" %s:bg-"]' % name, selector.split(":where(:not(")[0])
+                selector = bare(below["not all and (min-width:%s)" % width].split(":where(:not(")[0])
+                self.assertIn("[class^=%s:bg-]" % name, selector)
+                self.assertIn("[class*= %s:bg-]" % name, selector)
+
+    def _beats(self, theirs, ours, layer):
+        """Every Unfold rule `theirs` that paints white (.clockbox has two) loses to our `ours`."""
+        unfold = [r for r in self.unfold if r[0] == theirs and "background-color:var(--color-white)" in r[1]]
+        self.assertTrue(unfold, theirs)
+        mine = self._one(self.ours, ":where(html:not(.dark)) " + ours)
+        self.assertEqual(mine[2], layer, ours)  # Unfold's layer, or none when Unfold's has none
+        self.assertIn("background-color:var(--wn-surface,var(--color-white))", mine[1].replace(" ", ""))
+        for rule in unfold:
+            self.assertEqual(rule[2], layer, theirs)
+            self.assertEqual(mine[3], rule[3], ours)  # the same media (hover:hover for the hover variant)
+            self.assertGreater(_specificity(mine[0]), _specificity(rule[0]), ours)
+        return unfold[0], mine
+
+    def test_selected_tabs_take_the_surface(self):
+        # the selected tab's white (a variant on the tabs' <nav>), its line over the border (fieldsets_tabs.html)
+        # and the hover that keeps it white (tab_items.html), in Unfold's utilities layer. No class names in
+        # comments here: tailwind scans this package and would build them
+        layer = self._one(self.unfold, ".bg-white")[2]
+        active = r".\[\&\>\.active\]\:"
+        for theirs, ours in (
+            (active + "bg-white>.active", active + "bg-white" + active + "bg-white>.active"),
+            (active + "after\\:bg-white>.active:after", active + "after\\:bg-white" + active + "after\\:bg-white>.active:after"),
+            (active + "hover\\:bg-white>.active:hover", active + "hover\\:bg-white" + active + "hover\\:bg-white>.active:hover"),
+        ):
+            with self.subTest(selector=theirs):
+                unfold, mine = self._beats(theirs, ours, layer)
+                self.assertEqual(_specificity(mine[0])[1], _specificity(unfold[0])[1] + 1)  # one step, no more
+
+    def test_select2_and_the_date_and_time_pickers_take_the_surface(self):
+        for theirs, ours in (
+            (".select2.select2-container", ".select2.select2-container.select2-container"),
+            (".select2-container.select2-container--open .select2-dropdown",
+             ".select2-container.select2-container--open.select2-container--open .select2-dropdown"),
+            (".calendarbox", ".calendarbox.calendarbox"),
+            (".clockbox", ".clockbox.clockbox"),
+        ):
+            with self.subTest(selector=theirs):
+                self._beats(theirs, ours, ())
 
     def test_dialogs_take_the_surface_and_daisyui_modals_keep_theirs(self):
-        dialog = self._one(self.unfold, "dialog")
-        self.assertEqual(dialog[2], ())  # Unfold's dialog card is unlayered
-        ours = self._one(self.ours, ":where(html:not(.dark)) dialog:not(.ui-modal)")
-        self.assertEqual(ours[2], ())
-        self.assertGreater(_specificity(ours[0]), _specificity(dialog[0]))
+        self._beats("dialog", "dialog:not(.ui-modal)", ())
         modal = self._one(self.ours, "dialog.ui-modal")
         self.assertRegex(modal[1].replace(" ", ""), r"background-color:(transparent|#0000)(;|$)")
 

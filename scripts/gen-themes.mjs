@@ -196,8 +196,9 @@ for (const name of names) {
       }
     }
     for (const [k, v] of Object.entries(FONT)) unfoldVars[`--color-font-${k}`] = v;
-    // --wn-surface: the theme's own surface (base-100). styles.css paints unfold's bg-white cards,
-    // fields, tabs and <dialog> with it (by specificity: unfold's skeleton.html loads UNFOLD["STYLES"]
+    // --wn-surface: the theme's own surface (base-100). styles.css paints unfold's bg-white cards and
+    // fields, its selected tabs, <dialog>, select2 and date/time pickers with it (no class names in
+    // this comment: tailwind scans scripts/ and would build them) (by specificity: unfold's skeleton.html loads UNFOLD["STYLES"]
     // before unfold's own CSS, #115); projects that draw their own cards use
     // var(--wn-surface, var(--color-white)).
     if (scheme === "light") unfoldVars["--wn-surface"] = theme["--color-base-100"];
