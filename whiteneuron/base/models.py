@@ -491,6 +491,7 @@ class AuditEvent(models.Model):
         indexes = [models.Index(fields=["content_type", "object_id", "timestamp"], name="audit_object_time_idx")]
         verbose_name = _("Change history")   # already in the catalogs ("Lịch sử thay đổi")
         verbose_name_plural = _("Change history")
+        default_permissions = ("view",)   # append-only: no add / change / delete to grant
 
     def __str__(self):
         return f"{self.action} {self.content_type_id}:{self.object_id} {self.timestamp:%Y-%m-%d %H:%M:%S}"
@@ -503,7 +504,20 @@ class AuditEvent(models.Model):
     def actor_display(self):
         if self.actor is not None:
             return self.actor
-        return _("System") if self.is_system else self.actor_label
+        if self.is_system:
+            return _("System")
+        return _("Anonymous") if self.actor_label == audit.ANONYMOUS else self.actor_label
+
+    @property
+    def actor_detail(self):
+        """``actor_label`` when it says more than ``actor_display`` (``"system:celery:<task>"``,
+        ``acting_as(user, label=...)``), else ``""``."""
+        label = self.actor_label or ""
+        if label in ("", audit.SYSTEM, audit.ANONYMOUS):
+            return ""
+        if self.actor is not None:
+            return "" if label == self.actor.get_username() else label
+        return label if self.is_system else ""   # otherwise the label is already the name shown
 
     def save(self, *args, **kwargs):
         if not self._state.adding:

@@ -32,6 +32,7 @@ class Migration(migrations.Migration):
                 'verbose_name': 'Change history',
                 'verbose_name_plural': 'Change history',
                 'db_table': 'audit_events',
+                'default_permissions': ('view',),
                 'indexes': [models.Index(fields=['content_type', 'object_id', 'timestamp'], name='audit_object_time_idx')],
             },
         ),

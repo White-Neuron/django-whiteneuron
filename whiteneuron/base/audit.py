@@ -34,6 +34,7 @@ from .thread_local import thread_local
 
 REDACTED = "***"
 SYSTEM = "system"
+ANONYMOUS = "anonymous"
 
 _acting = contextvars.ContextVar("wn_audit_acting", default=None)
 _UNSET = object()
@@ -77,7 +78,7 @@ def _label_for(user):
         return str(user.get_username())[:100]   # still says who after the user is deleted
     request = _request()
     if acting is None and request is not None:
-        return "anonymous"
+        return ANONYMOUS
     return SYSTEM
 
 

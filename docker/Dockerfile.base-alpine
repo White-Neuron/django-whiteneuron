@@ -34,8 +34,24 @@ RUN --mount=type=bind,target=/tmp/src,rw \
     pip install --no-cache-dir --no-deps /tmp/src && \
     python -c 'import importlib.metadata as m, os, sys; from pip._vendor.packaging.version import Version as V; w = os.environ.get("WHITENEURON_VERSION", ""); i = m.version("django-whiteneuron"); sys.exit(f"WHITENEURON_VERSION={w} but the source is {i}" if w and V(w.lstrip("v")) != V(i) else 0)' && \
     apk del .build-deps && \
+    # 100:101 are our ids (earlier releases: volumes stay writable). Since 2026-12-11 the
+    # upgraded base image has busybox's klogd user and group there (addgroup: gid '101' in use),
+    # unused in a container: remove whatever holds uid 100 or gid 101, unless it owns files, in
+    # which case stop and say which.
+    held="$(awk -F: '$3 == 100 || $4 == 101 {print $1}' /etc/passwd) $(getent group 101 | cut -d: -f1)" && \
+    if [ -n "$(echo $held)" ]; then \
+      owned="$(find / -xdev \( -user 100 -o -group 101 \) 2>/dev/null | head -5)"; \
+      echo "uid 100 / gid 101 were held by: $held${owned:+; they own: $owned}"; \
+      [ -z "$owned" ] || exit 1; \
+      for u in $(awk -F: '$3 == 100 || $4 == 101 {print $1}' /etc/passwd); do deluser "$u"; done; \
+      g="$(getent group 101 | cut -d: -f1)"; [ -z "$g" ] || delgroup "$g"; \
+    fi && \
     addgroup -S -g 101 appuser && \
-    adduser -S -u 100 -G appuser -h /app appuser
+    adduser -S -u 100 -G appuser -h /app appuser && \
+    # fail the build, not the projects' volumes later, if appuser is not exactly 100:101
+    # (other ids, or a second entry at 100 / 101 that resolves first)
+    case "$(id appuser)" in "uid=100(appuser) gid=101(appuser)"*) ;; \
+      *) echo "id appuser: '$(id appuser)', expected uid=100(appuser) gid=101(appuser)" >&2; exit 1 ;; esac
 
 # numeric, so runAsNonRoot can verify it (same ids as earlier releases: volumes stay writable)
 USER 100:101

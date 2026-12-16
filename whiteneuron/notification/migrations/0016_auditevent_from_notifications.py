@@ -45,11 +45,22 @@ def copy_history(apps, schema_editor):
 
     content_types, usernames = {}, {}
 
+    def find_content_type(app_label, model):
+        return ContentType.objects.filter(app_label=app_label, model=model).values_list("pk", flat=True).first()
+
     def content_type_id(app_label, model):
+        # The URL names the admin's model, maybe a proxy; history is read and written under
+        # the concrete model's content type (get_for_model), so store it there.
         key = (app_label, model)
         if key not in content_types:
-            content_types[key] = (ContentType.objects.filter(app_label=app_label, model=model)
-                                  .values_list("pk", flat=True).first())
+            ct_id = None
+            try:
+                concrete = apps.get_model(app_label, model)._meta.concrete_model._meta
+            except LookupError:   # model removed since: keep the URL's content type, if any
+                concrete = None
+            if concrete is not None:
+                ct_id = find_content_type(concrete.app_label, concrete.model_name)
+            content_types[key] = ct_id or find_content_type(app_label, model)
         return content_types[key]
 
     def username(user_id):

@@ -138,7 +138,9 @@ All domain models should inherit from this. Provides:
 
 The values to compare with are kept when the record is loaded (`from_db()`), so an update runs no extra `SELECT`. Mutable values (a JSONField's dict / list) are kept as a copy, so `obj.data["k"] = 1; obj.save()` is recorded.
 
-**Who acted.** In a request: the logged-in user. Outside one (management command, shell) the change belongs to the system, shown as "System"; a celery task is recorded as `system:celery:<task name>` (a task run inline, eager, keeps the caller). A task or command acting for someone says so:
+The history records what *this instance* changed since it was loaded, not what the row holds at `save()`. An instance kept for a long time (a celery task, a command looping over records) that saves after another process changed the row writes its old values back, and that leaves no event (and `updated_at` / `updated_by` stay as they were). Such code saves only what it changed, `obj.save(update_fields=["status"])`, or reloads first (`obj.refresh_from_db()`). The admin is not affected: each POST loads the record again.
+
+**Who acted.** In a request: the logged-in user. Outside one (management command, shell) the change belongs to the system, shown as "System"; a celery task is recorded as `system:celery:<task name>` (a task run inline, eager, keeps the caller). The History panel shows that label next to "System", or next to the user's name when `acting_as` gave one. A task or command acting for someone says so:
 
 ```python
 from whiteneuron.base.audit import acting_as
@@ -160,7 +162,9 @@ Changes of fields whose name contains `password`, or ends in `token`, `secret`, 
 
 **Retention.** `cleanup_old_activities` deletes old notifications but never the history. The history is kept until `python manage.py cleanup_audit_events --days N` (no default): schedule it (cron, celery beat), or the table grows without limit (a large text field is stored twice per edit).
 
-**Admin.** There is no admin page for `AuditEvent`. One added later must be view-only (no add / change / delete): rows refuse a second `save()` and `delete()`, but `QuerySet.update()` / `.delete()` and the default change / delete permissions still exist.
+**History panel.** Values read as values: booleans Yes / No, `0` and `False` as such (only an empty value is "—"), dates as `d/m/Y H:i` in the site's time zone, fields with `choices` by their label; foreign keys still show the id. A soft delete or restore shows its badge only (its `is_deleted` / `deleted_at` changes stay in `changed_data`).
+
+**Admin.** There is no admin page for `AuditEvent`, and it has only the `view_auditevent` permission (no add / change / delete to grant). One added later must be view-only: rows refuse a second `save()` and `delete()`, but `QuerySet.update()` / `.delete()` still run.
 
 **Usage:**
 

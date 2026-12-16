@@ -2,7 +2,7 @@
 not the notifications of one superuser."""
 import importlib
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import StringIO
 from unittest import mock
 
@@ -118,6 +118,90 @@ class HistoryPanelTests(CacheClearMixin, TestCase):
             mail.save()
         history = self._history(root, mail)
         self.assertEqual(history[0].changes[0]["label"], str(Mail._meta.get_field("note").verbose_name))
+
+    def _modal(self, user, obj, language="en"):
+        self.client.force_login(user)
+        self.client.cookies["django_language"] = language
+        html = self.client.get(reverse("admin:base_mail_change", args=[obj.pk])).content.decode()
+        return html.split('id="wn-history-modal"')[1]
+
+    def test_delete_and_restore_show_only_their_badge(self):
+        root = User.objects.create_superuser("root", "r@example.com", "pw")
+        with self.captureOnCommitCallbacks(execute=False):
+            mail = self._mail()
+            mail.delete()
+            mail.restore()
+        history = self._history(root, mail)
+        self.assertEqual([(e.action, e.changes) for e in history], [("restore", []), ("delete", []), ("create", [])])
+        stored = [c["field_name"] for c in _events(mail).get(action="delete").changed_data]
+        self.assertEqual(sorted(stored), ["deleted_at", "is_deleted"])      # still kept in the data
+
+    def test_values_read_as_values(self):
+        from django.utils import translation
+
+        root = User.objects.create_superuser("root", "r@example.com", "pw")
+        with self.captureOnCommitCallbacks(execute=False):
+            mail = self._mail()
+        stamp = "2026-12-12 02:52:40.767705+00:00"
+        audit_record(mail, "update", [
+            {"field_name": "is_hidden", "old_value": False, "new_value": True},
+            {"field_name": "note", "old_value": 0, "new_value": ""},
+            {"field_name": "status", "old_value": "pending", "new_value": "sent"},
+            {"field_name": "deleted_at", "old_value": None, "new_value": stamp},
+            {"field_name": "is_deleted", "old_value": "True", "new_value": "False"},   # migrated rows: text
+        ])
+        changes = self._history(root, mail)[0].changes
+        local = timezone.localtime(datetime.fromisoformat(stamp)).strftime("%d/%m/%Y %H:%M")
+        with translation.override("en"):
+            self.assertEqual([(str(c["old_display"]) if c["old_display"] is not None else None,
+                               str(c["new_display"]) if c["new_display"] is not None else None) for c in changes],
+                             [("No", "Yes"), ("0", None), ("Pending", "Sent"), (None, local), ("Yes", "No")])
+        modal = self._modal(root, mail)
+        self.assertEqual(modal.count("—"), 2)                  # only the two empty values
+        self.assertIn(local, modal)
+        self.assertNotIn(".767705", modal)
+
+    def test_the_actor_label_is_shown_when_it_says_more_than_the_name(self):
+        root = User.objects.create_superuser("root", "r@example.com", "pw")
+        worker = User.objects.create_user("worker", "w@example.com", "pw")
+        with self.captureOnCommitCallbacks(execute=False):
+            mail = self._mail()                                              # "system": nothing more
+            with acting_as(None, label="system:celery:shop.sync_orders"):
+                mail.note = "a"
+                mail.save()
+            with acting_as(worker, label="system:import"):
+                mail.note = "b"
+                mail.save()
+            with acting_as(root):
+                mail.note = "c"
+                mail.save()
+        history = self._history(root, mail)
+        self.assertEqual([e.actor_detail for e in history],
+                         ["", "system:import", "system:celery:shop.sync_orders", ""])
+        modal = self._modal(root, mail)
+        self.assertIn("system:celery:shop.sync_orders", modal)
+        self.assertIn("system:import", modal)
+
+    def test_anonymous_is_translated(self):
+        from django.utils import translation
+
+        with translation.override("vi"):
+            self.assertEqual(str(AuditEvent(actor_label="anonymous").actor_display), "Ẩn danh")
+        self.assertEqual(AuditEvent(actor_label="anonymous").actor_detail, "")
+
+
+def audit_record(obj, action, changed_data):
+    from .audit import record_event
+
+    return record_event(obj, action, changed_data)
+
+
+class PermissionTests(TestCase):
+    def test_audit_events_can_only_be_viewed(self):
+        from django.contrib.auth.models import Permission
+
+        codenames = Permission.objects.filter(content_type=ContentType.objects.get_for_model(AuditEvent))
+        self.assertEqual(set(codenames.values_list("codename", flat=True)), {"view_auditevent"})
 
 
 class ActorTests(CacheClearMixin, TestCase):
@@ -236,6 +320,29 @@ class DiffTests(CacheClearMixin, TestCase):
         app.delete()
         app.restore()
         self.assertEqual([e.action for e in _events(app)], ["create", "delete", "restore"])
+
+    def test_a_stale_instance_records_only_what_it_changed(self):
+        """Pinned, as documented in docs/GUIDE.md: the diff is against the values this instance
+        loaded, not the row now. A change made meanwhile by someone else and overwritten by a
+        full save() leaves no event; save(update_fields=...) writes only what it changed."""
+        app = App.objects.create(name="A", category="c")
+        stale = App.objects.get(pk=app.pk)
+        App.objects.filter(pk=app.pk).update(name="B")      # another process
+        updated_at = stale.updated_at
+        stale.save()
+        app.refresh_from_db()
+        self.assertEqual(app.name, "A")                     # overwritten back...
+        self.assertEqual(_events(app).count(), 1)           # ...without an event
+        self.assertEqual(app.updated_at, updated_at)
+
+        stale = App.objects.get(pk=app.pk)
+        App.objects.filter(pk=app.pk).update(name="B")
+        stale.category = "d"
+        stale.save(update_fields=["category"])
+        app.refresh_from_db()
+        self.assertEqual((app.name, app.category), ("B", "d"))
+        self.assertEqual(_events(app).last().changed_data,
+                         [{"field_name": "category", "old_value": "c", "new_value": "d"}])
 
 
 class ExclusionTests(CacheClearMixin, TestCase):
@@ -370,6 +477,18 @@ class LegacyHistoryMigrationTests(TestCase):
         self.assertEqual(AuditEvent.objects.count(), 2)
         self._migrate()                                      # running it again adds nothing
         self.assertEqual(AuditEvent.objects.count(), 2)
+
+    def test_history_edited_through_a_proxy_goes_to_its_concrete_model(self):
+        root = User.objects.create_superuser("root", "r@example.com", "pw")
+        member = User.objects.create_user("member", "m@example.com", "pw")
+        AuditEvent.objects.all().delete()
+        Notification.objects.all().delete()
+        Notification.objects.create(user=root, title="t", content="", flag="info", action="update",
+                                    obj_link=f"/admin/base/userprofile/{member.pk}/change/", action_by=root)
+        self._migrate()
+        event = AuditEvent.objects.get()
+        self.assertEqual(event.content_type, ContentType.objects.get_for_model(User))   # what the panel reads
+        self.assertEqual(event.object_id, str(member.pk))
 
 
 class InPlaceMutationTests(CacheClearMixin, TestCase):

@@ -66,12 +66,16 @@
             {% if event.actor_display %}
             <span class="text-xs font-medium text-base-content/70">{{ event.actor_display }}</span>
             {% endif %}
+            {# What acted, when it says more than the name: a task, acting_as(user, label=...) #}
+            {% if event.actor_detail %}
+            <span class="text-xs text-base-content/35 break-all">{{ event.actor_detail }}</span>
+            {% endif %}
 
             {# Timestamp #}
             <span class="text-xs text-base-content/35 ml-auto">{{ event.timestamp|date:"d/m/Y H:i" }}</span>
           </div>
 
-          {# Changed fields — old → new diff #}
+          {# Changed fields: old → new, as _history_events() formats them (None: nothing, "—") #}
           {% if event.changes %}
           <div class="mt-1.5 space-y-1.5">
             {% for change in event.changes %}
@@ -79,11 +83,11 @@
               <span class="font-medium text-base-content/60">{{ change.label }}</span>
               <div class="flex items-start gap-1.5 mt-0.5 ml-2">
                 <span class="text-base-content/30 line-through break-all">
-                  {% if change.old_value %}{{ change.old_value }}{% else %}—{% endif %}
+                  {% if change.old_display is None %}—{% else %}{{ change.old_display }}{% endif %}
                 </span>
                 <span class="material-symbols-outlined text-base-content/30 shrink-0" style="font-size:0.8rem;line-height:1.4">arrow_forward</span>
                 <span class="text-base-content/80 break-all">
-                  {% if change.new_value %}{{ change.new_value }}{% else %}—{% endif %}
+                  {% if change.new_display is None %}—{% else %}{{ change.new_display }}{% endif %}
                 </span>
               </div>
             </div>

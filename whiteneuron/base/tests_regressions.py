@@ -472,6 +472,290 @@ class UiModalCssRegressionTests(TestCase):
             self.assertIn(decl, rule)
 
 
+class ThemeColorRegressionTests(SimpleTestCase):
+    """daisyUI themes re-color Unfold (scripts/gen-themes.mjs). Unfold draws text-white on bg-primary-600 (its
+    primary buttons), var(--color-white), whatever the theme."""
+
+    CSS = Path(__file__).resolve().parents[1] / "static" / "base" / "css" / "styles.css"
+
+    @staticmethod
+    def _unfold_css():
+        import unfold
+
+        return (Path(unfold.__file__).parent / "static" / "unfold" / "css" / "styles.css").read_text()
+
+    @classmethod
+    def _themes(cls):
+        from whiteneuron.base.themes import DAISYUI_THEMES
+
+        css = cls.CSS.read_text()
+        for name, scheme in DAISYUI_THEMES.items():
+            if name in ("light", "dark"):  # these keep the project's UNFOLD["COLORS"]
+                continue
+            block = re.search(r"html\[data-theme=%s\]\{([^}]*)\}" % re.escape(name), css)
+            assert block, f"no Unfold colors for theme {name}"
+            yield name, scheme, dict(re.findall(r"(--[\w-]+):([^;]+)", block.group(1)))
+
+    @staticmethod
+    def _luminance(color):
+        import math
+
+        color = color.strip()
+        if color.startswith("#"):
+            h = color[1:]
+            h = "".join(c * 2 for c in h) if len(h) == 3 else h
+            srgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            rgb = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb]
+        else:
+            L, C, hue = re.fullmatch(r"oklch\(([\d.]+)%\s+([\d.]+)\s+([\d.]+)\)", color).groups()
+            L, C, hue = float(L) / 100, float(C), math.radians(float(hue))
+            a, b = C * math.cos(hue), C * math.sin(hue)
+            l_ = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+            m_ = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+            s_ = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+            rgb = (
+                4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
+                -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+                -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_,
+            )
+        r, g, bl = (min(1, max(0, c)) for c in rgb)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+
+    @classmethod
+    def _contrast(cls, one, other):
+        hi, lo = sorted((cls._luminance(one), cls._luminance(other)), reverse=True)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def test_white_text_on_a_themes_primary_buttons_is_readable(self):
+        # retro, coffee, cupcake... gave about 2:1 before: their primary is light. The text is what text-white
+        # draws in that theme: var(--color-white), the theme's own if it sets one, else Unfold's
+        unfold_white = re.search(r"--color-white:([^;}]+)", self._unfold_css()).group(1)
+        for name, _, colors in self._themes():
+            text = colors.get("--color-white", unfold_white)
+            for weight in (600, 700, 800, 900, 950):
+                with self.subTest(theme=name, weight=weight):
+                    self.assertGreaterEqual(self._contrast(text, colors[f"--color-primary-{weight}"]), 4.5)
+
+    def test_text_on_a_light_themes_surface_is_readable(self):
+        # on the theme's own surface, base-100 (daisyUI's components, --wn-surface), links (text-primary-600) and
+        # ordinary text (font-default-light, base-600) must read too. retro gave about 2.2 and 3.4 in 0.4.1.2
+        for name, scheme, colors in self._themes():
+            if scheme != "light":
+                continue
+            surface = colors["--wn-surface"]
+            for token in ("--color-primary-600", "--color-base-600"):
+                with self.subTest(theme=name, token=token):
+                    self.assertGreaterEqual(self._contrast(colors[token], surface), 4.5)
+            lightness = [float(re.match(r"oklch\(([\d.]+)%", colors[f"--color-base-{w}"]).group(1))
+                         for w in (600, 700, 800, 900, 950)]
+            with self.subTest(theme=name, base=lightness):
+                self.assertEqual(lightness, sorted(lightness, reverse=True))  # important text stays darker
+
+    def test_darker_weights_stay_darker(self):
+        # darkened for white text, 600 must not end up as dark as 700 (hover = 700): each weight at least 0.04
+        # lighter than the next, down to black
+        for name, _, colors in self._themes():
+            lightness = [float(re.match(r"oklch\(([\d.]+)%", colors[f"--color-primary-{w}"]).group(1)) / 100
+                         for w in (600, 700, 800, 900, 950)]
+            for upper, lower in zip(lightness, lightness[1:]):
+                with self.subTest(theme=name, lightness=lightness):
+                    self.assertTrue(lower == 0 or upper - lower >= 0.04 - 0.0005)
+
+    def test_a_light_theme_names_its_own_surface(self):
+        # --wn-surface is a light theme's base-100: Unfold's own cards take it (LightThemeSurfaceTests), and projects
+        # that draw their own cards use it too
+        css = self.CSS.read_text()
+        self.assertNotIn("var(--wn-surface)", css)
+        for name, scheme, colors in self._themes():
+            with self.subTest(theme=name):
+                self.assertNotIn("--color-white", colors)  # text-white is white text on the primary buttons
+                if scheme == "light":
+                    daisy = re.search(r"\[data-theme=%s\]\{([^}]*)\}" % re.escape(name), css).group(1)
+                    base_100 = re.search(r"--ui-color-base-100:([^;]+)", daisy).group(1)
+                    self.assertEqual(colors.get("--wn-surface"), base_100)
+                else:
+                    self.assertNotIn("--wn-surface", colors)
+
+
+def _css_rules(css):
+    """(selector, declarations, layers, media) of every style rule of a stylesheet, minified or not."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    rules, stack, start = [], [], 0
+    for i, ch in enumerate(css):
+        if ch == "{":
+            stack.append(css[start:i].strip())
+            start = i + 1
+        elif ch == "}":
+            body = css[start:i].strip()
+            if stack and not stack[-1].startswith("@") and ":" in body:
+                rules.append((
+                    stack[-1],
+                    body,
+                    tuple(s.split()[1] for s in stack[:-1] if s.startswith("@layer ")),
+                    tuple(s[len("@media"):].strip() for s in stack[:-1] if s.startswith("@media")),
+                ))
+            if stack:
+                stack.pop()
+            start = i + 1
+        elif ch == ";" and stack and stack[-1].startswith("@") and css[start:i].lstrip().startswith("@"):
+            start = i + 1  # a statement such as @layer a, b; or @import
+    return rules
+
+
+def _split_selectors(rules):
+    """The same rules, one per selector of a selector list (commas inside parentheses do not split)."""
+    out = []
+    for selector, body, layers, media in rules:
+        depth, start = 0, 0
+        for i, ch in enumerate(selector + ","):
+            depth += {"(": 1, ")": -1}.get(ch, 0)
+            if ch == "," and depth == 0:
+                out.append((selector[start:i].strip(), body, layers, media))
+                start = i + 1
+    return out
+
+
+def _specificity(selector):
+    """(ids, classes, types) of one complex selector: :where() counts nothing, :not()/:is() count their
+    argument (a single one here), attribute selectors and pseudo-classes count as classes."""
+    s = selector
+    while (m := re.search(r":where\(", s)):
+        depth, j = 1, m.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(s[j], 0)
+            j += 1
+        s = s[:m.start()] + s[j:]
+    s = re.sub(r":(not|is)\(", " ", s).replace(")", " ")
+    s = re.sub(r"\[[^\]]*\]", ".x", s)
+    s = re.sub(r"::[\w-]+", " t", s)
+    s = re.sub(r"\\.", "_", s)  # escaped characters in class names (.hover\:bg-x)
+    ids = len(re.findall(r"#[\w-]", s))
+    classes = len(re.findall(r"[.:][\w-]", s))
+    types = len(re.findall(r"(?:^|[\s>+~(])([a-z][\w-]*)", s))
+    return ids, classes, types
+
+
+class LightThemeSurfaceTests(SimpleTestCase):
+    """Unfold's bg-white cards, fields and tabs, and its <dialog>, take a derived light theme's surface,
+    --wn-surface (#115). Unfold's stylesheet loads after the base's, so the rules must win by specificity:
+    one step above .bg-white, never above what Unfold paints over bg-white on the same element."""
+
+    CSS = ThemeColorRegressionTests.CSS
+    # Unfold's breakpoints (Tailwind's), as the base's rules name them
+    BREAKPOINTS = {"sm": "40rem", "md": "48rem", "lg": "64rem", "xl": "80rem", "2xl": "96rem"}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.ours = _split_selectors(_css_rules(cls.CSS.read_text()))
+        cls.unfold = _split_selectors(_css_rules(ThemeColorRegressionTests._unfold_css()))
+        cls.surface = [r for r in cls.ours if "var(--wn-surface" in r[1] and ".bg-white.bg-white" in r[0]]
+
+    @staticmethod
+    def _one(rules, selector):
+        found = [r for r in rules if r[0] == selector]
+        assert len(found) == 1, (selector, found)
+        return found[0]
+
+    def test_unfold_loads_after_the_base_stylesheet(self):
+        # why specificity, not order, has to decide: skeleton.html links UNFOLD["STYLES"] before its own CSS
+        # the template Django really uses: a project or this package overriding it would change the order
+        from django.template.loader import get_template
+
+        skeleton = Path(get_template("unfold/layouts/skeleton.html").origin.name).read_text()
+        self.assertLess(skeleton.index("{% for style in styles %}"), skeleton.index("unfold/css/styles.css"))
+
+    def test_the_rules_beat_bg_white_and_nothing_painted_over_it(self):
+        self.assertEqual(len(self.surface), 1 + len(self.BREAKPOINTS))
+        white = self._one(self.unfold, ".bg-white")
+        over = [r for r in self.unfold
+                if re.fullmatch(r"\.(?:checked|hover|focus|active|group-hover|peer-checked)\\:bg-[^\s,]+", r[0])]
+        self.assertTrue(any(r[0].startswith(".checked\\:bg-primary-600") for r in over))
+        for selector, body, layers, media in self.surface:
+            with self.subTest(selector=selector):
+                self.assertEqual(layers, white[2])  # the same layer as Unfold's utilities: never unlayered
+                self.assertTrue(selector.startswith(":where(html:not(.dark)) "))  # Unfold's dark mode keeps its own
+                self.assertIn("background-color:var(--wn-surface,var(--color-white))", body.replace(" ", ""))
+                self.assertGreater(_specificity(selector), _specificity(white[0]))
+                for variant in over:  # a tie goes to Unfold, which loads later
+                    self.assertLessEqual(_specificity(selector), _specificity(variant[0]), variant[0])
+
+    def test_responsive_backgrounds_keep_unfolds_colour_from_their_breakpoint_up(self):
+        # lg:bg-transparent is (0,1,0): left to the plain rule it would lose. Below the breakpoint Unfold paints
+        # bg-white, so the surface goes there and only there
+        widths = {}
+        for selector, _, _, media in self.unfold:
+            m = re.match(r"\.(sm|md|lg|xl|\\32 xl)\\:", selector)
+            if m and media and media[-1].startswith("(min-width:"):  # also `not print` (md:print variants)
+                widths.setdefault(m.group(1).replace("\\32 ", "2"), set()).add(media[-1])
+        for name, width in self.BREAKPOINTS.items():
+            self.assertEqual(widths[name], {"(min-width:%s)" % width}, name)
+        plain = [r for r in self.surface if not r[3]]
+        self.assertEqual(len(plain), 1)
+        bare = lambda s: re.sub(r'["\\\\]', "", s)  # the minifier drops quotes it does not need, escapes ':'
+        for name in self.BREAKPOINTS:
+            for token in ("[class^=%s:bg-]" % name, "[class*= %s:bg-]" % name):
+                self.assertIn(token, bare(plain[0][0]))  # left out of the plain rule, first token or after a space
+        below = {r[3][-1]: r[0] for r in self.surface if r[3]}
+        for name, width in self.BREAKPOINTS.items():
+            with self.subTest(breakpoint=name):
+                selector = bare(below["not all and (min-width:%s)" % width].split(":where(:not(")[0])
+                self.assertIn("[class^=%s:bg-]" % name, selector)
+                self.assertIn("[class*= %s:bg-]" % name, selector)
+
+    def _beats(self, theirs, ours, layer):
+        """Every Unfold rule `theirs` that paints white (.clockbox has two) loses to our `ours`."""
+        unfold = [r for r in self.unfold if r[0] == theirs and "background-color:var(--color-white)" in r[1]]
+        self.assertTrue(unfold, theirs)
+        mine = self._one(self.ours, ":where(html:not(.dark)) " + ours)
+        self.assertEqual(mine[2], layer, ours)  # Unfold's layer, or none when Unfold's has none
+        self.assertIn("background-color:var(--wn-surface,var(--color-white))", mine[1].replace(" ", ""))
+        for rule in unfold:
+            self.assertEqual(rule[2], layer, theirs)
+            self.assertEqual(mine[3], rule[3], ours)  # the same media (hover:hover for the hover variant)
+            self.assertGreater(_specificity(mine[0]), _specificity(rule[0]), ours)
+        return unfold[0], mine
+
+    def test_selected_tabs_take_the_surface(self):
+        # the selected tab's white (a variant on the tabs' <nav>), its line over the border (fieldsets_tabs.html)
+        # and the hover that keeps it white (tab_items.html), in Unfold's utilities layer. No class names in
+        # comments here: tailwind scans this package and would build them
+        layer = self._one(self.unfold, ".bg-white")[2]
+        active = r".\[\&\>\.active\]\:"
+        for theirs, ours in (
+            (active + "bg-white>.active", active + "bg-white" + active + "bg-white>.active"),
+            (active + "after\\:bg-white>.active:after", active + "after\\:bg-white" + active + "after\\:bg-white>.active:after"),
+            (active + "hover\\:bg-white>.active:hover", active + "hover\\:bg-white" + active + "hover\\:bg-white>.active:hover"),
+        ):
+            with self.subTest(selector=theirs):
+                unfold, mine = self._beats(theirs, ours, layer)
+                self.assertEqual(_specificity(mine[0])[1], _specificity(unfold[0])[1] + 1)  # one step, no more
+
+    def test_select2_and_the_date_and_time_pickers_take_the_surface(self):
+        for theirs, ours in (
+            (".select2.select2-container", ".select2.select2-container.select2-container"),
+            (".select2-container.select2-container--open .select2-dropdown",
+             ".select2-container.select2-container--open.select2-container--open .select2-dropdown"),
+            (".calendarbox", ".calendarbox.calendarbox"),
+            (".clockbox", ".clockbox.clockbox"),
+        ):
+            with self.subTest(selector=theirs):
+                self._beats(theirs, ours, ())
+
+    def test_dialogs_take_the_surface_and_daisyui_modals_keep_theirs(self):
+        self._beats("dialog", "dialog:not(.ui-modal)", ())
+        modal = self._one(self.ours, "dialog.ui-modal")
+        self.assertRegex(modal[1].replace(" ", ""), r"background-color:(transparent|#0000)(;|$)")
+
+    def test_the_projects_light_theme_keeps_white(self):
+        # --wn-surface is set by derived light themes only: on `light` the rules fall back to Unfold's white
+        css = self.CSS.read_text()
+        light = re.findall(r"(?:^|\})([^{}]*\[data-theme=light\][^{}]*)\{([^}]*)\}", css)
+        self.assertTrue(light)
+        for _, body in light:
+            self.assertNotIn("--wn-surface", body)
+
+
 class AnnouncementContentTests(TestCase):
     def _get(self):
         from whiteneuron.base.views import get_announcement_content

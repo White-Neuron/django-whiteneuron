@@ -665,13 +665,56 @@ class ModelAdmin(UnfoldAdmin):
             for change in event.changed_data if isinstance(event.changed_data, list) else []:
                 if not isinstance(change, dict):
                     continue
+                name = change.get('field_name')
+                if event.action in ('delete', 'restore') and name in self.HISTORY_SOFT_DELETE_FIELDS:
+                    continue  # the badge says it; the values stay in changed_data
                 try:
-                    label = opts.get_field(change.get('field_name')).verbose_name
+                    field = opts.get_field(name)
                 except Exception:
-                    label = change.get('field_name')
-                changes.append({**change, 'label': str(label)})
+                    field = None
+                changes.append({
+                    **change, 'label': str(field.verbose_name if field is not None else name),
+                    'old_display': self._history_value(field, change.get('old_value')),
+                    'new_display': self._history_value(field, change.get('new_value')),
+                })
             event.changes = changes
         return events
+
+    HISTORY_SOFT_DELETE_FIELDS = frozenset(('is_deleted', 'deleted_at'))
+
+    @staticmethod
+    def _history_value(field, value):
+        """A stored value as the panel shows it; None for nothing (None, ""), shown as "—".
+
+        Booleans read Yes / No, dates as the event's time (d/m/Y H:i), choices by their label.
+        Values the field cannot read (redacted ``***``, old rows) are shown as stored."""
+        from django.utils import formats
+
+        from .audit import REDACTED
+
+        if value is None or value == '':
+            return None
+        if field is None or value == REDACTED:
+            return value
+        try:
+            if isinstance(field, models.BooleanField):
+                parsed = field.to_python(value)
+                return value if parsed is None else (_('Yes') if parsed else _('No'))
+            if isinstance(field, models.DateTimeField):
+                parsed = field.to_python(value)
+                if timezone.is_aware(parsed):
+                    parsed = timezone.localtime(parsed)
+                return formats.date_format(parsed, 'd/m/Y H:i')
+            if isinstance(field, models.DateField):
+                return formats.date_format(field.to_python(value), 'd/m/Y')
+        except Exception:
+            return value
+        if getattr(field, 'flatchoices', None):
+            try:
+                return dict(field.flatchoices).get(value, value)
+            except TypeError:   # unhashable value
+                return value
+        return value
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         extra_context = extra_context or {}
