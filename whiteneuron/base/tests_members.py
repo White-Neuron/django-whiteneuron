@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from whiteneuron.notification.models import Notification
 
+from .models import AuditEvent
 from .members import RoleChangeRefused, assign_role, current_role
 from .roles import Role, sync_roles
 from .testing import package_test_settings
@@ -48,6 +49,9 @@ class MembersTests(TestCase):
         self.assertTrue(assign_role(self._fresh(self.boss), self.alice, "manager"))
         self.assertEqual(current_role(self.alice), "manager")                  # one role at a time
         self.assertTrue(Notification.objects.filter(title__contains="alice", action="update").exists())
+        events = AuditEvent.objects.filter(object_id=str(self.alice.pk), action="update").order_by("pk")
+        self.assertEqual([(e.actor, e.changed_data[0]["new_value"]) for e in events],
+                         [(self.boss, "viewer"), (self.boss, "manager")])
 
     def test_rule_1_never_superuser(self):
         assign_role(self._fresh(self.boss), self.alice, "viewer")
