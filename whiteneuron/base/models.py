@@ -498,7 +498,10 @@ class AuditEvent(models.Model):
 
     @property
     def is_system(self):
-        return self.actor_id is None and (not self.actor_label or self.actor_label.startswith(audit.SYSTEM))
+        # "system" or "system:<what>", not a deleted user whose username starts with "system"
+        label = self.actor_label or ""
+        return self.actor_id is None and (
+            not label or label == audit.SYSTEM or label.startswith(audit.SYSTEM + ":"))
 
     @property
     def actor_display(self):

@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from io import StringIO
 from unittest import mock
 
-from django.apps import apps as global_apps
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import caches
@@ -188,6 +187,15 @@ class HistoryPanelTests(CacheClearMixin, TestCase):
         with translation.override("vi"):
             self.assertEqual(str(AuditEvent(actor_label="anonymous").actor_display), "Ẩn danh")
         self.assertEqual(AuditEvent(actor_label="anonymous").actor_detail, "")
+
+    def test_a_deleted_user_named_system_something_is_not_the_system(self):
+        # actor is SET_NULL once the user is gone; only the label still says who it was
+        gone = AuditEvent(actor_label="systemadmin")
+        self.assertFalse(gone.is_system)
+        self.assertEqual(gone.actor_display, "systemadmin")
+        self.assertEqual(gone.actor_detail, "")
+        for label in ("", "system", "system:celery:shop.sync", "system:import"):
+            self.assertTrue(AuditEvent(actor_label=label).is_system, label)
 
 
 def audit_record(obj, action, changed_data):
@@ -447,8 +455,15 @@ class M2MTests(CacheClearMixin, TestCase):
 @package_test_settings()
 class LegacyHistoryMigrationTests(TestCase):
     def _migrate(self):
-        module = importlib.import_module("whiteneuron.notification.migrations.0016_auditevent_from_notifications")
-        module.copy_history(global_apps, None)
+        """Run 0016 as ``migrate`` does: with the historical models of the state it depends on
+        (proxies, managers and all), not the current ones."""
+        from django.db.migrations.loader import MigrationLoader
+
+        name = "0016_auditevent_from_notifications"
+        module = importlib.import_module(f"whiteneuron.notification.migrations.{name}")
+        loader = MigrationLoader(connection)
+        parents = [p.key for p in loader.graph.node_map[("notification", name)].parents]
+        module.copy_history(loader.project_state(parents).apps, None)   # schema_editor unused
 
     def test_copies_of_one_event_become_one_audit_row(self):
         roots = [User.objects.create_superuser(f"r{i}", f"r{i}@example.com", "pw") for i in range(3)]
