@@ -42,6 +42,9 @@ v0.5.0.0
 - On a derived light daisyUI theme (retro, cupcake, valentine…) Unfold's cards, fields and tables (`bg-white`), selected tabs (`[&>.active]:bg-white`, with its line over the border and its hover), dialogs, select2 boxes and dropdowns, and the date and time pickers take the theme's own surface (`--wn-surface`, its `base-100`) instead of pure white on the tinted page. `light` and dark mode are unchanged; the switch knob stays white. Unfold's stylesheet loads after the base's, so each rule wins by specificity, one step above Unfold's, in Unfold's layer (unlayered where Unfold's is): what Unfold paints over `bg-white` on the same element (`checked:bg-primary-600`, `hover:`, `!` utilities) still wins, and `lg:`/`2xl:bg-transparent` stay transparent from their breakpoint up. Projects that draw their own cards keep using `var(--wn-surface, var(--color-white))` (#115).
 - The Alpine Docker base image fails its own build when `appuser` is not exactly `uid=100(appuser) gid=101(appuser)`, instead of handing projects volumes they cannot write later (#113, #120).
 
+**Security**
+- Locked `django` updated from 6.0.9 to 6.0.11 (11 published vulnerabilities, critical ones among them; #119). The Docker base images `v0.5.0.0` install from `uv.lock`, so they ship 6.0.11; projects installing with pip resolve `django>=6.0.9,<7.0.0` themselves and should make sure they get 6.0.11 or later.
+
 ### v0.4.2.0 (2026-12-14)
 **Feature release: JSON API, roles declared in code with a Members and roles page, feedback workflow, background-job heartbeats, sealed actions, notifications that follow their config; daisyUI primary buttons and text readable on every theme; many admin fixes**
 
