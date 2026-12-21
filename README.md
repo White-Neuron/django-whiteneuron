@@ -10,11 +10,42 @@ A modern Django Admin extension focused on UI/UX, dashboard, feedback, file mana
 ![django-whiteneuron](https://raw.githubusercontent.com/White-Neuron/django-whiteneuron/main2.0/docs/images/main.png)
 
 ## Current Version
-v0.4.2.0
+v0.5.0.0
 
 ## Changelog
 
-### Latest: v0.4.2.0 (2026-12-14)
+### Latest: v0.5.0.0 (2026-12-21)
+**Major release: the change history has its own append-only table (`AuditEvent`) instead of the superusers' notifications; light daisyUI themes paint Unfold's surfaces; the Alpine base image checks `appuser`'s ids. Breaks compatibility: read the upgrade notes first.**
+
+**Upgrade notes**
+- **Breaking: the History panel's context is `history_events`** (was `history_notifications`), a list of `AuditEvent` rows. Templates or code that read `history_notifications` must change (#35).
+- **Breaking: outside a request** (management commands, celery, shell) `created_by` / `updated_by` are `None`, no longer the first superuser. Code that reads `obj.created_by.email` and the like on rows written by a task or command must allow `None`, or attribute the work with `whiteneuron.base.audit.acting_as(user, label=None)` (#35).
+- **Breaking: `Notification.notify_superusers(obj_link=...)` no longer writes a record's history.** Projects that called it to add a history line call `whiteneuron.base.audit.record_event(obj, action, changed_data)` as well (#35).
+- **`save(notification=False)` still writes history**: one `AuditEvent` row per save that changes a field. Code that saves often for bookkeeping (a worker's status or progress, a counter) adds a row every time: put those fields in `WNMeta.audit_exclude` or write them with `QuerySet.update()` before upgrading, above all on SQLite, where every write waits for the one writer (#35).
+- **Migrations** (run `migrate`): `base.0031_auditevent` (new table `audit_events`, view permission only) and `notification.0016_auditevent_from_notifications` (copies the old history from the notifications, one row per event, under the concrete model when the link was a proxy's admin page; the notifications are left as they are). 0016 reads and sorts every notification whose `obj_link` contains `/change` in one transaction: count them on each site first (`Notification.objects.filter(obj_link__contains="/change").count()`) (#35).
+- **Schedule `cleanup_audit_events --days N`** (cron, celery beat): the history used to go with the notifications deleted by `cleanup_old_activities` (90 days by default) and now grows until that command runs; it has no default retention (#35).
+- **New options** (all optional): `WN_AUDIT_REDACT_FIELDS` (setting), `WNMeta.audit_exclude` and `WNMeta.notify` (per model). Fields named like secrets are recorded as `***` by default (see Added) (#35).
+- A long-lived instance (task, command) that saves after another process changed the row writes its old values back with no event: use `save(update_fields=[...])` or `refresh_from_db()` first. The admin reloads on each POST (#35).
+- Any admin page added later for `AuditEvent` must be view-only: the model refuses `save()` twice and `delete()` per row and has only the `view_auditevent` permission, but `QuerySet.update()` / `.delete()` still run (#35).
+- `collectstatic` (CSS changed, #115). Docker base images `v0.5.0.0` are published by the release workflow.
+
+**Added**
+- `class WNMeta: audit_exclude = {...}` and `notify = False | "create" | "all"` on a model; fields whose name contains `password` or ends in `token`, `secret`, `api_key`, `secret_key` or `private_key` (by words of the name, any case; not quota fields like `extra_tokens` or `monthly_token_limit`) are recorded as `***`, in the history and the notifications; setting `WN_AUDIT_REDACT_FIELDS` (field names or `app_label.model_name.field`) adds more. Role changes (Members page) are recorded too (#35).
+- `cleanup_audit_events --days N [--dry-run]`, the history's own retention (no default: nothing is deleted unless asked) (#35).
+
+**Changed**
+- The History panel of a change form reads the new append-only `AuditEvent` model (one row per event: content type, object id, action, actor, `actor_label`, `changed_data` JSON, timestamp, request id) instead of the notifications of the superusers. The history is the same whatever the number of superusers, whenever they were created; deleting notifications (`cleanup_old_activities`) no longer deletes it. Notifications are only how the event is sent. The panel's context variable is `history_events` (was `history_notifications`) and shows the field labels; values read as values (Yes / No, `0` and `False` as such, dates `d/m/Y H:i`, choice labels; only an empty value is "—"), a soft delete / restore shows its badge without its `is_deleted` / `deleted_at` rows, and the actor's label (`system:celery:<task>`, the `acting_as` label) is shown beside "System" or the user's name ("anonymous" is translated) (#35).
+- Outside a request (management commands, celery, shell) `created_by` / `updated_by` and the history actor are `None`, shown as "System", no longer the first superuser. `whiteneuron.base.audit.acting_as(user, label=None)` attributes a block's changes; celery tasks are recorded as `system:celery:<task name>`; a task run inline (eager) keeps the caller as the actor (#35).
+- `BaseModel.save()` diffs the concrete fields against the values kept by `from_db()` and the last save: an update runs no extra `SELECT`. Mutable values (a JSONField's dict / list) are kept as a deep copy, so a change made in place (`obj.data["k"] = 1; obj.save()`) is recorded and updates `updated_at` / `updated_by`. Soft delete and restore are recorded as `delete` / `restore` by `save()` itself (with their notification), whether they come from the admin's trash actions or from `obj.delete()` / `obj.restore()`. M2M changes outside a request are recorded too (they were skipped). The diff is what *this instance* changed since it was loaded: an instance kept for long (task, command) that saves after another process changed the row writes its old values back with no event; such code uses `save(update_fields=[...])` or `refresh_from_db()` first (the admin reloads on each POST) (#35).
+
+**Fixed**
+- On a derived light daisyUI theme (retro, cupcake, valentine…) Unfold's cards, fields and tables (`bg-white`), selected tabs (`[&>.active]:bg-white`, with its line over the border and its hover), dialogs, select2 boxes and dropdowns, and the date and time pickers take the theme's own surface (`--wn-surface`, its `base-100`) instead of pure white on the tinted page. `light` and dark mode are unchanged; the switch knob stays white. Unfold's stylesheet loads after the base's, so each rule wins by specificity, one step above Unfold's, in Unfold's layer (unlayered where Unfold's is): what Unfold paints over `bg-white` on the same element (`checked:bg-primary-600`, `hover:`, `!` utilities) still wins, and `lg:`/`2xl:bg-transparent` stay transparent from their breakpoint up. Projects that draw their own cards keep using `var(--wn-surface, var(--color-white))` (#115).
+- The Alpine Docker base image fails its own build when `appuser` is not exactly `uid=100(appuser) gid=101(appuser)`, instead of handing projects volumes they cannot write later (#113, #120).
+
+**Security**
+- `django` 6.0.9 had 11 published vulnerabilities, critical ones among them (#119): the requirement is now `django>=6.0.11,<7.0.0` and the lock is at 6.0.11, so projects installing with pip or uv and the Docker base images `v0.5.0.0` (installed from `uv.lock`) all get 6.0.11 or later.
+
+### v0.4.2.0 (2026-12-14)
 **Feature release: JSON API, roles declared in code with a Members and roles page, feedback workflow, background-job heartbeats, sealed actions, notifications that follow their config; daisyUI primary buttons and text readable on every theme; many admin fixes**
 
 **Upgrade notes**
