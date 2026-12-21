@@ -7,8 +7,9 @@ from django.core.cache import caches
 from django.test import TestCase
 from django.urls import reverse
 
-from whiteneuron.notification.models import Notification
 
+from .audit import record_event
+from .models import AuditEvent
 from .testing import package_test_settings
 
 User = get_user_model()
@@ -26,8 +27,7 @@ class HistoryTriggerTests(TestCase):
         self.addCleanup(caches["default"].clear)
         self.client.force_login(self.root)
         self.url = reverse("admin:base_user_change", args=[self.root.pk])
-        Notification.objects.create(user=self.root, title="changed", content="", flag="info",
-                                    action="update", obj_link=self.url)
+        record_event(self.root, "update", [{"field_name": "email", "old_value": "a", "new_value": "b"}])
 
     def test_history_is_a_page_action_not_a_floating_button(self):
         html = self.client.get(self.url).content.decode()
@@ -38,7 +38,7 @@ class HistoryTriggerTests(TestCase):
         self.assertLess(html.index('id="wn-history-open"'), html.index('id="user_form"'))
 
     def test_no_history_no_button(self):
-        Notification.objects.all().delete()
+        AuditEvent.objects.all().delete()
         self.assertNotIn('id="wn-history-open"', self.client.get(self.url).content.decode())
 
 
