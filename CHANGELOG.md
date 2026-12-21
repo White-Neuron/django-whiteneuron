@@ -29,7 +29,7 @@
 - The Alpine Docker base image fails its own build when `appuser` is not exactly `uid=100(appuser) gid=101(appuser)`, instead of handing projects volumes they cannot write later (#113, #120).
 
 **Security**
-- Locked `django` updated from 6.0.9 to 6.0.11 (11 published vulnerabilities, critical ones among them; #119). The Docker base images `v0.5.0.0` install from `uv.lock`, so they ship 6.0.11; projects installing with pip resolve `django>=6.0.9,<7.0.0` themselves and should make sure they get 6.0.11 or later.
+- `django` 6.0.9 had 11 published vulnerabilities, critical ones among them (#119): the requirement is now `django>=6.0.11,<7.0.0` and the lock is at 6.0.11, so projects installing with pip or uv and the Docker base images `v0.5.0.0` (installed from `uv.lock`) all get 6.0.11 or later.
 
 ### v0.4.2.0 (2026-12-14)
 **Feature release: JSON API, roles declared in code with a Members and roles page, feedback workflow, background-job heartbeats, sealed actions, notifications that follow their config; daisyUI primary buttons and text readable on every theme; many admin fixes**

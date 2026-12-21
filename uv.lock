@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_python_implementation == 'PyPy' and sys_platform == 'win32'",
@@ -819,7 +819,7 @@ requires-dist = [
     { name = "channels", specifier = ">=4.2.2" },
     { name = "channels-redis", specifier = ">=4.2.1" },
     { name = "daphne", specifier = ">=4.2.0" },
-    { name = "django", specifier = ">=6.0.9,<7.0.0" },
+    { name = "django", specifier = ">=6.0.11,<7.0.0" },
     { name = "django-browser-reload", specifier = ">=1.18.0" },
     { name = "django-celery-beat", specifier = ">=2.7.0" },
     { name = "django-ckeditor-5", specifier = ">=0.2.18" },
