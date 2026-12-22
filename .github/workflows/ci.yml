@@ -5,6 +5,8 @@ on:
   push:
     branches: [main, main2.0]
   workflow_dispatch:
+  # python-publish.yml runs these jobs on the release tag
+  workflow_call:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
