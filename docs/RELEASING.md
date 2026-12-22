@@ -18,7 +18,7 @@ Branch `release/vX` from `main2.0` and change:
 | `README.md` | the version shown at the top and the "Latest" section |
 | `docs/reports/releases/DATE-vX.md` | release notes: summary, upgrade steps, breaking changes, rollback |
 
-Run `bash scripts/build.sh` (CSS, migrations, tests, build), commit what it regenerates, and open the pull request
+Run `bash scripts/build.sh` (CSS, CI's checks and tests, build; needs uv, npm and gettext), commit what it regenerates, and open the pull request
 against `main2.0`. Merge once CI is green and the last commit is approved: a commit pushed after a review needs
 another look.
 
@@ -38,9 +38,10 @@ The notes file is read from the working copy, so run this from a checkout that h
 
 The GitHub Release starts two workflows:
 
-- **Publish to PyPI**: refuses a tag that is not `v` + the version in `pyproject.toml`, runs the CI jobs on the tag,
-  builds and uploads.
-- **Docker base images**: builds and pushes `django-whiteneuron-{alpine,debian}:vX`, with the same tag check.
+- **Publish to PyPI**: refuses a tag that is not `v` + the version in `pyproject.toml` or whose commit is not on
+  `main2.0`, runs the CI jobs on the tag, builds and uploads.
+- **Docker base images**: builds and pushes `django-whiteneuron-{alpine,debian}:vX`. It checks the tag against the
+  version, but neither waits for CI nor checks that the commit is on `main2.0`.
 
 ## 3. Check
 
@@ -57,5 +58,9 @@ Then move the pin of each project in its own pull request, following the upgrade
 - **A workflow failed for a passing reason** (network, runner): re-run its failed jobs, or
   `gh workflow run python-publish.yml --ref vX`. A branch is refused.
 - **The tag check failed**: nothing was uploaded to PyPI. Delete the GitHub Release and the tag, then tag the right commit.
+  If the version matched but the commit was not on `main2.0`, the Docker images were pushed: releasing the right
+  commit under the same tag overwrites them.
+- **CI failed on the tag**: PyPI has no `X`, but the images `vX` may already be on Docker Hub. Release the fix as the
+  next version, and delete the `vX` images there so that no project builds from them.
 - **The package is on PyPI but broken**: PyPI never accepts the same file name again. Yank the version on PyPI and
   release the next one; do not move the tag.
