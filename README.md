@@ -672,11 +672,13 @@ See `env.example` for the full list.
 bash scripts/build.sh
 ```
 
-This builds Tailwind CSS assets, runs migrations, and creates the Python package via `uv build`.
+This builds Tailwind CSS assets, runs the checks and tests of CI and creates the Python package via
+`uv build`. It never commits, tags or pushes.
 
-Publishing a **GitHub Release** (tag `v<version>`, equal to `version` in `pyproject.toml`) runs two
-workflows: `python-publish.yml` uploads the package to PyPI, and `docker-base.yml` builds and pushes
-the Docker base images.
+To release a version, follow [docs/RELEASING.md](docs/RELEASING.md). Publishing a **GitHub Release** (tag
+`v<version>`, equal to `version` in `pyproject.toml`) runs two workflows: `python-publish.yml` checks the
+tag (version, merged into `main2.0`), runs CI on it and uploads the package to PyPI, and `docker-base.yml` builds and pushes the Docker
+base images.
 
 ### Docker base images
 

@@ -1,58 +1,37 @@
+#!/usr/bin/env bash
+# Rebuild the CSS, run the checks and tests of CI, and build the package into dist/.
+# It changes no version and never commits, tags or pushes: releasing is docs/RELEASING.md.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The environment CI tests with (.github/workflows/ci.yml)
+export PROJECT_NAME=whiteneuron.base DJANGO_SETTINGS_MODULE=whiteneuron.base.settings
+export SECRET_KEY=ci-only-not-secret DEBUG=True SKIP_GUEST_LOGIN=True DATABASE=sqlite
+export PYTHONPATH="$PWD"
+
+command -v msgfmt >/dev/null || { echo "msgfmt is required: install gettext" >&2; exit 1; }
+
+echo "Installing locked dependencies..."
+uv sync --frozen
+npm ci
+
 echo "Building Tailwind CSS..."
 bash scripts/tailwind.sh
 
-echo "Make migrations..."
-source .venv/bin/activate
-cd whiteneuron
-python manage.py makemigrations
-cd ..
+echo "Running Django system check..."
+(cd whiteneuron && uv run --frozen python -m django check)
+
+echo "Checking migrations..."
+(cd whiteneuron && uv run --frozen python -m django makemigrations --check --dry-run)
+
+echo "Checking translation catalogs..."
+find whiteneuron -name django.po -print0 | xargs -0 -n1 msgfmt --check -o /dev/null
+
+echo "Running tests..."
+(cd whiteneuron && uv run --frozen python -m django test whiteneuron)
 
 echo "Building package..."
+rm -rf dist
 uv build
 
-read -p "Do you want to create a release? (y/n) " REPLY
-echo
-DATE=$(date)
-
-if [[ $REPLY =~ ^[Yy]$ ]]; then
-  # Get current version from pyproject.toml
-  CURRENT_VERSION=$(grep '^version = ' pyproject.toml | sed 's/version = "\(.*\)"/\1/')
-  echo "Current version: $CURRENT_VERSION"
-  
-  read -p "Enter new version (or press Enter to keep $CURRENT_VERSION): " NEW_VERSION
-  if [[ -z "$NEW_VERSION" ]]; then
-    NEW_VERSION=$CURRENT_VERSION
-  fi
-  
-  # Update version in pyproject.toml if changed
-  if [[ "$NEW_VERSION" != "$CURRENT_VERSION" ]]; then
-    sed -i '' "s/version = \"$CURRENT_VERSION\"/version = \"$NEW_VERSION\"/" pyproject.toml
-    echo "Updated version to: $NEW_VERSION"
-    
-    # Rebuild with new version
-    echo "Rebuilding package with new version..."
-    uv build
-  fi
-  
-  read -p "Enter release message: " MESSAGE
-  
-  echo "Creating release v$NEW_VERSION with message: $MESSAGE"
-  
-  # Commit changes
-  git add .
-  git commit -m "Release v$NEW_VERSION: $MESSAGE"
-  
-  # Create and push tag
-  git tag -a "v$NEW_VERSION" -m "Release v$NEW_VERSION: $MESSAGE"
-  
-  # Push to GitHub
-  git push origin $(git branch --show-current)
-  git push origin "v$NEW_VERSION"
-  
-  echo "✅ Release v$NEW_VERSION created successfully!"
-  echo "🔗 Check your release at: https://github.com/White-Neuron/django-whiteneuron/releases"
-else
-  echo "Build completed without release."
-fi
-
-echo "Done!"
+echo "Built dist/. To release it, follow docs/RELEASING.md."

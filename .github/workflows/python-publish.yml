@@ -1,5 +1,8 @@
 name: Publish to PyPI
 
+# GitHub Release published -> check the tag, run CI on it, build, upload to PyPI (docs/RELEASING.md).
+# Run workflow (manual) is the retry: pick the release tag, a branch is refused.
+
 on:
   release:
     types: [published]
@@ -12,9 +15,36 @@ permissions:
   contents: read
 
 jobs:
+  # PyPI never takes the same file name twice, so a wrong tag must stop here
+  tag:
+    name: Tag matches the package version
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: origin/main2.0 is needed to see that the tag is merged
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare the tag with pyproject.toml
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)"
+          test "$GITHUB_REF" = "refs/tags/v$VERSION" \
+            || { echo "::error::$GITHUB_REF is not the release tag v$VERSION of pyproject.toml."; exit 1; }
+
+      - name: Tagged commit is on main2.0
+        run: |
+          git merge-base --is-ancestor HEAD origin/main2.0 \
+            || { echo "::error::$GITHUB_REF_NAME is not on main2.0: tag the merge commit of the release pull request."; exit 1; }
+
+  ci:
+    name: CI
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
   build:
     name: Build distribution
     runs-on: ubuntu-latest
+    needs: tag
 
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +69,7 @@ jobs:
   publish:
     name: Publish to PyPI
     runs-on: ubuntu-latest
-    needs: build
+    needs: [ci, build]
     permissions:
       id-token: write
     environment:
