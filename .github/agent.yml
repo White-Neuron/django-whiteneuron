@@ -1,0 +1,21 @@
+# Flow của repo này đối với Dev Agent và Review Agent.
+# Bộ máy agent chạy tập trung từ White-Neuron/wn-agent-services; file này chỉ nói repo này muốn gì.
+# Chỉ bản ở nhánh mặc định (main2.0) có hiệu lực: sửa file này trong một pull request thì chưa đổi gì cho tới khi merge.
+
+# Review Agent tự review mọi pull request (trừ bản nháp và pull request từ fork).
+review: true
+
+# Môi trường cho test khi agent làm việc ở repo này.
+#   setup     không cần: test chạy bằng sqlite.
+#   commands  để trống: agent tự tìm cách test. Test cần các biến môi trường của job `django` trong
+#             .github/workflows/ci.yml; scripts/build.sh đặt sẵn các biến đó và chạy đủ các bước kiểm của CI.
+test:
+  setup: ""
+  commands: []
+
+# Ngoài người giao việc, nhắc thêm ai khi agent dừng và cần người quyết (login GitHub).
+notify: []
+
+# true: pull request do Dev Agent mở được tự merge khi Review Agent đã approve (0 finding và CI xanh).
+# Pull request của người không bao giờ tự merge. Đang tắt.
+auto_merge: false
